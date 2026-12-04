@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaWealth 3D — Interactive Fish Tank Game</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Floating 2D feedback layer for +$ popups & hunger cues -->
+  <div id="floating-layer" aria-hidden="true"></div>
+
+  <!-- Top HUD Bar -->
+  <header class="hud-top">
+    <div class="hud-stats">
+      <div class="stat-pill money-pill" title="Your Aquarium Funds">
+        <span class="stat-icon">🪙</span>
+        <div class="stat-text">
+          <span class="stat-label">Balance</span>
+          <span id="money-display" class="stat-value">$100</span>
+        </div>
+      </div>
+
+      <div class="stat-pill" title="Living Fish in Tank">
+        <span class="stat-icon">🐠</span>
+        <div class="stat-text">
+          <span class="stat-label">Fish</span>
+          <span id="fish-count-display" class="stat-value">2</span>
+        </div>
+      </div>
+
+      <div class="stat-pill" title="Current Food Grade">
+        <span class="stat-icon">🍤</span>
+        <div class="stat-text">
+          <span class="stat-label">Food</span>
+          <span id="food-tier-display" class="stat-value">Basic Flakes</span>
+        </div>
+      </div>
+
+      <div class="stat-pill" title="Total Coins Collected">
+        <span class="stat-icon">✨</span>
+        <div class="stat-text">
+          <span class="stat-label">Earned</span>
+          <span id="earned-display" class="stat-value">$0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-controls">
+      <button id="btn-camera-front" class="icon-btn active" title="Front View">Front</button>
+      <button id="btn-camera-angle" class="icon-btn" title="Isometric Angle">Angle</button>
+      <button id="btn-camera-top" class="icon-btn" title="Top-Down View">Top</button>
+      <button id="btn-light-mode" class="icon-btn" title="Cycle Tank Lighting">☀️ Daylight</button>
+      <button id="btn-sound" class="icon-btn" title="Toggle Sound">🔊</button>
+      <button id="btn-reset" class="icon-btn danger" title="Reset Tank Progress">↺</button>
+    </div>
+  </header>
+
+  <!-- Helpful Hint Pill -->
+  <div id="hint-banner" class="hint-banner">
+    <span><strong>Left-Click</strong> tank to drop food • <strong>Click</strong> coins/gems to collect • <strong>Right-Drag</strong> to orbit camera</span>
+    <button id="btn-dismiss-hint" aria-label="Dismiss hint">✕</button>
+  </div>
+
+  <!-- Selected Fish Inspector (shows when hovering or clicking a fish? Or quick stats) -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Bottom Shop Drawer -->
+  <aside id="shop-panel" class="shop-panel">
+    <div class="shop-header">
+      <div class="shop-title-row">
+        <h2>Aquarium Shop</h2>
+        <div class="shop-tabs" role="tablist">
+          <button class="tab-btn active" data-tab="fish" role="tab" aria-selected="true">🐠 Fish</button>
+          <button class="tab-btn" data-tab="equipment" role="tab" aria-selected="false">⚙️ Equipment</button>
+          <button class="tab-btn" data-tab="food" role="tab" aria-selected="false">🍤 Food &amp; Care</button>
+        </div>
+      </div>
+      <button id="btn-toggle-shop" class="toggle-shop-btn" title="Collapse/Expand Shop">▼</button>
+    </div>
+
+    <div id="shop-items" class="shop-items"></div>
+  </aside>
+
+  <script defer src="bundle.js"></script>
+</body>
+</html>
