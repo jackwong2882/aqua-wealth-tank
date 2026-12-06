@@ -1,0 +1,65 @@
+# AquaWealth 3D — 跨裝置開發進度交接檔（macOS ↔ Windows）
+
+> 本檔案用來記錄專案最新開發進度、Firebase 設定狀態與下一步計畫，方便喺不同電腦（macOS / Windows）之間隨時 `git pull` 無縫接力開發。
+> **公開儲存庫安全守則**：本儲存庫為公開專案，嚴禁喺本檔案或任何程式碼寫入 Secret Key、Service Account JSON、Admin Token、私人電郵、本機絕對路徑或任何個人隱私資料（遵守 `GEMINI.md` 安全守則）。
+
+---
+
+## 1. 最新狀態總覽
+- **最後更新日期**：2026-12-06
+- **目前主線功能**：Google 一鍵登入 + Cloud Firestore 個人雲端存檔
+- **目前階段**：已完成 Google 一鍵登入、右上角收合式帳號 Dropdown、Cloud Firestore 個人雲端存檔與安全規則（`firestore.rules`），已重新打包 `bundle.js` 並推送至 GitHub Pages
+- **已定案架構**：
+  - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
+  - **登入與資料庫**：Firebase Authentication（Google Sign-In，`prompt: 'select_account'` 彈窗揀帳號）+ Cloud Firestore（Hong Kong / `asia-east2`）
+  - **目前範圍**：純個人雲端存檔（Local-First 本機優先 + 節流雲端同步，同時保持雙擊 `index.html` 離線降級可玩）
+
+---
+
+## 2. Firebase Console 設定進度檢查表（雲端設定，任何電腦登入 Console 均可查看）
+
+請登入 [Firebase Console](https://console.firebase.google.com/) 核對以下項目：
+
+- [x] **Step A — 建立 Firebase 專案**：已建立專案
+- [x] **Step B — 註冊 Web 應用程式（`</>`）**：已取得公開的 `firebaseConfig`
+- [x] **Step C — 啟用 Authentication → Google 登入**：已啟用 Google Sign-in
+- [x] **Step D — 確認授權網域拼寫（Authorized domains）**：`localhost` 及 **`jackwong2882.github.io`** 均已加入
+- [x] **Step E — 建立 Cloud Firestore 資料庫**：已於香港區域建立資料庫
+- [x] **Step F — 發布 Firestore 安全規則**：已將 `firestore.rules` 貼入 Firestore → Rules 並發布
+- [ ] **Step G（建議）— API Key 網域白名單**：於 Google Cloud Credentials 為前端 Web API Key 加入 HTTP Referrer 限制（`localhost` 與 `https://jackwong2882.github.io/*`）
+
+---
+
+## 3. 程式碼實作進度檢查表（6 大步驟）
+
+- [x] **第 1 步**：建立 `package.json`（`three`、`firebase`、`esbuild`）並填入 `src/firebaseConfig.js`
+- [x] **第 2 步**：建立 `firestore.rules`（驗證 `request.auth.uid`、魚數量 `<= 24`、等級 `1–5`、設備階級上限、`money <= totalEarned + 100` 數值守恆與最短 3 秒寫入節流）
+- [x] **第 3 步**：完成 `src/auth.js` 與 `src/cloudSave.js`（Google 彈窗揀帳號登入／登出、Dirty Flag + 30 秒節流雲端同步、4.5 秒最短寫入間隔、`file://` 離線優雅降級）
+- [x] **第 4 步**：更新 `src/state.js` 實作訪客槽／帳號槽 `localStorage` 隔離、資料清洗（`sanitizeState`）與進度比對
+- [x] **第 5 步**：更新 `index.html`、`styles.css`、`src/main.js` 加入 HUD Google 登入按鈕、頭像（僅允許 `https://`）、名稱（`textContent` 防 XSS）、同步狀態按鈕、本機 vs 雲端衝突選擇彈窗及離開頁面自動補存
+- [x] **第 6 步**：已重新打包 `bundle.js`，完成 `http://localhost:8765` UAT 並 `git push` 上線 GitHub Pages
+
+---
+
+## 4. 換機接力指引（macOS / Windows）
+
+### 開始開發前：
+```bash
+git pull origin main
+npm install
+```
+然後先閱讀 `GEMINI.md` 同本檔案 `PROGRESS.md` 即可接續開發。
+
+### 重新打包（修改任何 `src/*.js` 後必須執行）：
+```bash
+npm run build
+```
+
+### 本機測試伺服器（測試 Google 登入必用 `localhost`，不可用 `file://`）：
+- **macOS**：`python3 -m http.server 8765` → 打開 `http://localhost:8765/`
+- **Windows**：雙擊 `start-game.bat` 或 `python -m http.server 8765` → 打開 `http://localhost:8765/`
+
+### 結束開發離開電腦前：
+1. 如有改動 `src/` 程式碼，務必執行 `npm run build` 重新打包 `bundle.js`。
+2. 更新本檔案 `PROGRESS.md` 的勾選進度與「最新狀態總覽」。
+3. Commit 並 `git push origin main`，等另一部電腦可以直接接力。

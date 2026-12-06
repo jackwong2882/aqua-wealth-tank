@@ -55,6 +55,40 @@
       <button id="btn-light-mode" class="icon-btn" title="Cycle Tank Lighting">☀️ Daylight</button>
       <button id="btn-sound" class="icon-btn" title="Toggle Sound">🔊</button>
       <button id="btn-reset" class="icon-btn danger" title="Reset Tank Progress">↺</button>
+
+      <div id="auth-widget" class="auth-widget">
+        <button id="btn-google-login" class="icon-btn google-btn" title="Sign in with Google to save progress in the cloud">
+          <svg class="google-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.1 0-.6-.1-1.1-.2-1.6H12z"/>
+          </svg>
+          <span id="btn-google-login-label">Sign in</span>
+        </button>
+
+        <div id="account-menu-wrap" class="account-menu-wrap hidden">
+          <button
+            id="btn-account-menu"
+            class="icon-btn account-trigger"
+            aria-haspopup="true"
+            aria-expanded="false"
+            title="Account &amp; Cloud Save"
+          >
+            <img id="account-avatar" class="account-avatar hidden" alt="" referrerpolicy="no-referrer" />
+            <span id="account-avatar-fallback" class="account-avatar-fallback">👤</span>
+            <span id="account-sync-dot" class="sync-dot synced" aria-hidden="true"></span>
+            <span class="account-caret" aria-hidden="true">▾</span>
+          </button>
+
+          <div id="account-dropdown" class="account-dropdown hidden" role="menu">
+            <div class="dropdown-profile">
+              <div id="account-name" class="dropdown-name"></div>
+              <div id="account-sync-text" class="dropdown-sync-text">☁️ Synced to Google Cloud</div>
+            </div>
+            <div class="dropdown-divider"></div>
+            <button id="btn-cloud-sync" class="dropdown-item" role="menuitem">☁️ Save to Cloud Now</button>
+            <button id="btn-google-logout" class="dropdown-item danger" role="menuitem">↪ Sign out</button>
+          </div>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -66,6 +100,28 @@
 
   <!-- Selected Fish Inspector (shows when hovering or clicking a fish? Or quick stats) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Cloud vs Local Save Conflict Modal -->
+  <div id="sync-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+    <div class="modal-card">
+      <h3 id="sync-modal-title">Choose Aquarium Progress</h3>
+      <p class="modal-subtitle">Both your Google Cloud save and this device have aquarium progress. Pick which one to keep:</p>
+      <div class="save-compare-grid">
+        <div class="save-option-card">
+          <div class="save-option-header">☁️ Google Cloud Save</div>
+          <div id="cloud-save-summary" class="save-option-stats"></div>
+          <div id="cloud-save-time" class="save-option-time"></div>
+          <button id="btn-choose-cloud" class="modal-btn primary">Load Cloud Save</button>
+        </div>
+        <div class="save-option-card">
+          <div class="save-option-header">💻 This Device (Local)</div>
+          <div id="local-save-summary" class="save-option-stats"></div>
+          <div id="local-save-time" class="save-option-time"></div>
+          <button id="btn-choose-local" class="modal-btn secondary">Keep Local &amp; Upload</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Bottom Shop Drawer -->
   <aside id="shop-panel" class="shop-panel">

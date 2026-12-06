@@ -9,6 +9,8 @@ import {
   loadState,
   saveState,
   clearSavedState,
+  hasMeaningfulProgress,
+  areSavesEquivalent,
   getFoodMultiplier,
   getReefMultiplier,
   getDigestionSpeed,
@@ -19,6 +21,13 @@ import { AquariumTank } from './tank.js';
 import { FishEntity } from './fish.js';
 import { ItemManager } from './items.js';
 import { ShopUI, MAX_FISH } from './shop.js';
+import {
+  isCloudEnvironment,
+  subscribeAuth,
+  signInWithGoogle,
+  signOutGoogle,
+} from './auth.js';
+import { loadCloudState, CloudSyncManager } from './cloudSave.js';
 
 const LIGHT_MODES = {
   daylight: {
@@ -49,7 +58,10 @@ const LIGHT_MODES = {
 
 class FishTankGame {
   constructor() {
-    this.state = loadState();
+    this.currentUser = null;
+    this._authSeq = 0;
+    this._localDirty = false;
+    this.state = loadState(null);
     sound.setMuted(Boolean(this.state.muted));
 
     this.container = document.getElementById('canvas-container');
@@ -72,6 +84,11 @@ class FishTankGame {
     });
     this.shop.render(this.state);
 
+    this.cloudSync = new CloudSyncManager({
+      onStatusChange: (status) => this._renderSyncBadge(status),
+    });
+    this.cloudSync.setStateGetter(() => this.state);
+
     this.raycaster = new THREE.Raycaster();
     this.pointerNDC = new THREE.Vector2(-99, -99);
     this.magnetTargetWorld = null;
@@ -81,6 +98,7 @@ class FishTankGame {
     );
 
     this._bindControls();
+    this._initAuthUI();
     this._applyLightMode(this.state.lightMode || 'daylight');
 
     this.clock = new THREE.Clock();
@@ -197,7 +215,7 @@ class FishTankGame {
       const nextMode = modeOrder[nextIdx];
       this.state.lightMode = nextMode;
       this._applyLightMode(nextMode);
-      saveState(this.state);
+      this._persistState({ immediateCloud: false });
     });
 
     // Sound mute
@@ -207,7 +225,7 @@ class FishTankGame {
       this.state.muted = !this.state.muted;
       sound.setMuted(this.state.muted);
       soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
-      saveState(this.state);
+      this._persistState({ immediateCloud: false });
     });
 
     // Hint dismiss
@@ -217,17 +235,315 @@ class FishTankGame {
 
     // Reset Tank
     document.getElementById('btn-reset').addEventListener('click', () => {
-      clearSavedState();
-      this.state = createInitialState();
-      this.items.pellets.forEach((p) => this.scene.remove(p.mesh));
-      this.items.pellets = [];
-      this.items.coins.forEach((c) => this.scene.remove(c.mesh));
-      this.items.coins = [];
-      this.tank.syncEquipment(this.state.equipment);
-      this._spawnSavedFish();
-      this._applyLightMode(this.state.lightMode);
-      this.shop.render(this.state);
+      const msg = this.currentUser
+        ? 'Reset your aquarium to the starter tank? This will also overwrite your Google Cloud save.'
+        : 'Reset your aquarium to the starter tank?';
+      if (!window.confirm(msg)) return;
+
+      const activeUid = this.currentUser ? this.currentUser.uid : null;
+      clearSavedState(activeUid);
+      this._applyState(createInitialState());
+      this._persistState({ immediateCloud: true });
       this.shop.showToast('Aquarium reset to starter tank!');
+    });
+  }
+
+  _applyState(newState) {
+    this.state = newState;
+    this.items.pellets.forEach((p) => this.scene.remove(p.mesh));
+    this.items.pellets = [];
+    this.items.coins.forEach((c) => this.scene.remove(c.mesh));
+    this.items.coins = [];
+
+    sound.setMuted(Boolean(this.state.muted));
+    const soundBtn = document.getElementById('btn-sound');
+    if (soundBtn) soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
+
+    this.tank.syncEquipment(this.state.equipment);
+    this._spawnSavedFish();
+    this._applyLightMode(this.state.lightMode || 'daylight');
+    this.shop.render(this.state);
+  }
+
+  _persistState({ immediateCloud = false } = {}) {
+    const activeUid = this.currentUser ? this.currentUser.uid : null;
+    saveState(this.state, activeUid);
+    this._localDirty = false;
+    this.cloudSync.markDirty({ immediate: immediateCloud });
+  }
+
+  _initAuthUI() {
+    this.loginBtn = document.getElementById('btn-google-login');
+    this.loginBtnLabel = document.getElementById('btn-google-login-label');
+    this.accountMenuWrap = document.getElementById('account-menu-wrap');
+    this.accountMenuBtn = document.getElementById('btn-account-menu');
+    this.accountDropdown = document.getElementById('account-dropdown');
+    this.accountAvatar = document.getElementById('account-avatar');
+    this.accountAvatarFallback = document.getElementById('account-avatar-fallback');
+    this.accountSyncDot = document.getElementById('account-sync-dot');
+    this.accountName = document.getElementById('account-name');
+    this.accountSyncText = document.getElementById('account-sync-text');
+    this.syncBadgeBtn = document.getElementById('btn-cloud-sync');
+    this.logoutBtn = document.getElementById('btn-google-logout');
+    this.syncModal = document.getElementById('sync-modal');
+    this.cloudSaveSummary = document.getElementById('cloud-save-summary');
+    this.cloudSaveTime = document.getElementById('cloud-save-time');
+    this.localSaveSummary = document.getElementById('local-save-summary');
+    this.localSaveTime = document.getElementById('local-save-time');
+    this.chooseCloudBtn = document.getElementById('btn-choose-cloud');
+    this.chooseLocalBtn = document.getElementById('btn-choose-local');
+
+    const closeDropdown = () => {
+      if (!this.accountDropdown) return;
+      this.accountDropdown.classList.add('hidden');
+      this.accountMenuBtn.setAttribute('aria-expanded', 'false');
+    };
+    this._closeAccountDropdown = closeDropdown;
+
+    this.accountMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = this.accountDropdown.classList.contains('hidden');
+      this.accountDropdown.classList.toggle('hidden', !willOpen);
+      this.accountMenuBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+
+    document.addEventListener('click', (e) => {
+      if (this.accountMenuWrap && !this.accountMenuWrap.contains(e.target)) {
+        closeDropdown();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeDropdown();
+    });
+
+    if (!isCloudEnvironment()) {
+      this.loginBtn.classList.add('offline-mode');
+      this.loginBtnLabel.textContent = 'Local';
+      this.loginBtn.title = 'Offline local save only. Open via GitHub Pages or localhost for Google Cloud Save.';
+      this.loginBtn.addEventListener('click', () => {
+        this.shop.showToast('Open via GitHub Pages or localhost (start-game.bat) for Google Cloud Save.', true);
+      });
+      return;
+    }
+
+    this.loginBtn.addEventListener('click', async () => {
+      this.loginBtn.disabled = true;
+      this.loginBtnLabel.textContent = 'Signing in...';
+      try {
+        await signInWithGoogle();
+      } catch (err) {
+        if (err.message === 'POPUP_BLOCKED') {
+          this.shop.showToast('Popup blocked! Allow popups to sign in with Google.', true);
+        } else if (err.message === 'UNAUTHORIZED_DOMAIN') {
+          this.shop.showToast('This domain is not authorized in Firebase Auth settings.', true);
+        } else if (err.message === 'NETWORK_ERROR') {
+          this.shop.showToast('Network error while connecting to Google.', true);
+        } else if (err.message !== 'POPUP_CLOSED') {
+          this.shop.showToast('Google sign-in failed. Please try again.', true);
+        }
+      } finally {
+        this.loginBtn.disabled = false;
+        this.loginBtnLabel.textContent = 'Sign in';
+      }
+    });
+
+    this.syncBadgeBtn.addEventListener('click', async () => {
+      if (!this.currentUser) return;
+      saveState(this.state, this.currentUser.uid);
+      const ok = await this.cloudSync.flush({ force: true });
+      if (ok) {
+        this.shop.showToast('Aquarium progress saved to Google Cloud!');
+      } else {
+        this.shop.showToast('Sync scheduled — retrying shortly.');
+      }
+      closeDropdown();
+    });
+
+    this.logoutBtn.addEventListener('click', async () => {
+      this.logoutBtn.disabled = true;
+      try {
+        if (this.currentUser) {
+          saveState(this.state, this.currentUser.uid);
+          await this.cloudSync.flush();
+        }
+        closeDropdown();
+        await signOutGoogle();
+        this.shop.showToast('Signed out. Switched back to guest tank.');
+      } catch {
+        this.shop.showToast('Failed to sign out. Please try again.', true);
+      } finally {
+        this.logoutBtn.disabled = false;
+      }
+    });
+
+    const flushOnLeave = () => {
+      const activeUid = this.currentUser ? this.currentUser.uid : null;
+      if (this._localDirty) {
+        saveState(this.state, activeUid);
+        this._localDirty = false;
+      }
+      if (this.currentUser) {
+        this.cloudSync.flush();
+      }
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushOnLeave();
+    });
+    window.addEventListener('pagehide', flushOnLeave);
+
+    subscribeAuth((user) => {
+      this._handleAuthChange(user);
+    });
+  }
+
+  _renderSyncBadge(status) {
+    if (!this.accountSyncDot || !this.accountSyncText) return;
+    this.accountSyncDot.className = 'sync-dot';
+    this.accountSyncText.className = 'dropdown-sync-text';
+
+    if (status === 'syncing') {
+      this.accountSyncDot.classList.add('syncing');
+      this.accountSyncText.classList.add('syncing');
+      this.accountSyncText.textContent = '☁️ Saving to Google Cloud...';
+    } else if (status === 'pending') {
+      this.accountSyncDot.classList.add('pending');
+      this.accountSyncText.classList.add('pending');
+      this.accountSyncText.textContent = '☁️ Sync pending...';
+    } else if (status === 'error') {
+      this.accountSyncDot.classList.add('error');
+      this.accountSyncText.classList.add('error');
+      this.accountSyncText.textContent = '⚠️ Sync failed — click below to retry';
+    } else {
+      this.accountSyncDot.classList.add('synced');
+      this.accountSyncText.textContent = '☁️ Synced to Google Cloud';
+    }
+  }
+
+  async _handleAuthChange(user) {
+    const seq = ++this._authSeq;
+    const prevUid = this.currentUser ? this.currentUser.uid : null;
+    this.currentUser = user;
+
+    if (!user) {
+      this.cloudSync.attachUser(null);
+      if (this._closeAccountDropdown) this._closeAccountDropdown();
+      this.accountMenuWrap.classList.add('hidden');
+      this.loginBtn.classList.remove('hidden');
+      this.syncModal.classList.add('hidden');
+      if (prevUid) {
+        this._applyState(loadState(null));
+      }
+      return;
+    }
+
+    this.loginBtn.classList.add('hidden');
+    this.accountMenuWrap.classList.remove('hidden');
+    this.accountName.textContent = user.displayName;
+    if (user.photoURL) {
+      this.accountAvatar.src = user.photoURL;
+      this.accountAvatar.classList.remove('hidden');
+      this.accountAvatarFallback.classList.add('hidden');
+    } else {
+      this.accountAvatar.classList.add('hidden');
+      this.accountAvatarFallback.classList.remove('hidden');
+    }
+
+    this.cloudSync.attachUser(user.uid);
+    this._renderSyncBadge('syncing');
+
+    const localSnapshot = this.state;
+    const cachedAccountState = loadState(user.uid);
+    try {
+      const cloudResult = await loadCloudState(user.uid);
+      if (seq !== this._authSeq) return;
+
+      if (!cloudResult.exists) {
+        const bestInitial = hasMeaningfulProgress(localSnapshot)
+          ? localSnapshot
+          : cachedAccountState;
+        if (bestInitial !== this.state) {
+          this._applyState(bestInitial);
+        }
+        saveState(this.state, user.uid);
+        clearSavedState(null);
+        await this.cloudSync.flush({ force: true });
+        this.shop.showToast(`Signed in as ${user.displayName}! Cloud save created.`);
+        return;
+      }
+
+      if (!hasMeaningfulProgress(localSnapshot) || areSavesEquivalent(localSnapshot, cloudResult.state)) {
+        this._applyState(cloudResult.state);
+        saveState(this.state, user.uid);
+        clearSavedState(null);
+        this._renderSyncBadge('synced');
+        this.shop.showToast(`Welcome back, ${user.displayName}! Cloud save loaded.`);
+        return;
+      }
+
+      const choice = await this._promptSaveConflict(
+        cloudResult.state,
+        cloudResult.updatedAtMs,
+        localSnapshot
+      );
+      if (seq !== this._authSeq) return;
+
+      if (choice === 'cloud') {
+        this._applyState(cloudResult.state);
+        saveState(this.state, user.uid);
+        clearSavedState(null);
+        this._renderSyncBadge('synced');
+        this.shop.showToast('Loaded your Google Cloud aquarium!');
+      } else {
+        saveState(this.state, user.uid);
+        clearSavedState(null);
+        await this.cloudSync.flush({ force: true });
+        this.shop.showToast('Kept local aquarium and synced to Google Cloud!');
+      }
+    } catch {
+      if (seq !== this._authSeq) return;
+      if (!hasMeaningfulProgress(localSnapshot) && hasMeaningfulProgress(cachedAccountState)) {
+        this._applyState(cachedAccountState);
+      }
+      this._renderSyncBadge('error');
+      this.shop.showToast('Could not reach Cloud Save. Using local save for now.', true);
+    }
+  }
+
+  _formatSaveSummary(st) {
+    const eqTotal = Object.values(st.equipment || {}).reduce((sum, v) => sum + v, 0);
+    return `Balance: $${Math.floor(st.money).toLocaleString()}\nFish: ${st.fish.length}/${MAX_FISH}\nEquipment Upgrades: ${eqTotal}\nTotal Earned: $${Math.floor(st.totalEarned).toLocaleString()}`;
+  }
+
+  _formatTimestamp(ms) {
+    if (!ms) return 'Saved time: unknown';
+    try {
+      return `Last saved: ${new Date(ms).toLocaleString()}`;
+    } catch {
+      return 'Saved time: unknown';
+    }
+  }
+
+  _promptSaveConflict(cloudState, cloudUpdatedMs, localState) {
+    return new Promise((resolve) => {
+      this.cloudSaveSummary.textContent = this._formatSaveSummary(cloudState);
+      this.cloudSaveTime.textContent = this._formatTimestamp(cloudUpdatedMs);
+      this.localSaveSummary.textContent = this._formatSaveSummary(localState);
+      this.localSaveTime.textContent = this._formatTimestamp(localState.updatedAtMs);
+
+      const finish = (choice) => {
+        this.syncModal.classList.add('hidden');
+        this.chooseCloudBtn.removeEventListener('click', onCloud);
+        this.chooseLocalBtn.removeEventListener('click', onLocal);
+        resolve(choice);
+      };
+      const onCloud = () => finish('cloud');
+      const onLocal = () => finish('local');
+
+      this.chooseCloudBtn.addEventListener('click', onCloud);
+      this.chooseLocalBtn.addEventListener('click', onLocal);
+      this.syncModal.classList.remove('hidden');
     });
   }
 
@@ -339,6 +655,8 @@ class FishTankGame {
 
     this.state.money += coin.value;
     this.state.totalEarned += coin.value;
+    this._localDirty = true;
+    this.cloudSync.markDirty({ immediate: false });
     sound.playCollectCoin(coin.isGem);
 
     this._spawnFloatingText(worldPos, `+$${coin.value}`, coin.isGem ? 'bonus' : 'money');
@@ -389,7 +707,7 @@ class FishTankGame {
     sound.playPurchase();
     this.shop.render(this.state);
     this.shop.showToast(`Added ${sp.name} to your tank!`);
-    saveState(this.state);
+    this._persistState({ immediateCloud: true });
   }
 
   buyEquipment(eqId) {
@@ -411,7 +729,7 @@ class FishTankGame {
     sound.playPurchase();
     this.shop.render(this.state);
     this.shop.showToast(`${eq.name} upgraded to Tier ${currentTier + 1}!`);
-    saveState(this.state);
+    this._persistState({ immediateCloud: true });
   }
 
   buyFoodUpgrade(upId) {
@@ -432,7 +750,7 @@ class FishTankGame {
     sound.playPurchase();
     this.shop.render(this.state);
     this.shop.showToast(`Unlocked ${up.tierNames[currentTier]}!`);
-    saveState(this.state);
+    this._persistState({ immediateCloud: true });
   }
 
   _animate() {
@@ -473,6 +791,8 @@ class FishTankGame {
             saved.level = f.level;
             saved.xp = f.xp;
           }
+          this._localDirty = true;
+          this.cloudSync.markDirty({ immediate: false });
           this._spawnFloatingText(f.position, `Lv.${f.level}!`, 'info');
           this.items.spawnBurst(f.position, 0x38e2ff, 10);
         },
@@ -508,11 +828,15 @@ class FishTankGame {
     // Update pellets, money drops, and particles
     this.items.update(dt, elapsed, this.magnetTargetWorld, this.state.upgrades.coinMagnet);
 
-    // Periodic save
+    // Periodic local save (only writes when state changed)
     this._saveTimer += dt;
     if (this._saveTimer >= 4.0) {
       this._saveTimer = 0;
-      saveState(this.state);
+      if (this._localDirty) {
+        const activeUid = this.currentUser ? this.currentUser.uid : null;
+        saveState(this.state, activeUid);
+        this._localDirty = false;
+      }
     }
 
     this.controls.update();

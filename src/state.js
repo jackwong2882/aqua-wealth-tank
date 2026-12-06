@@ -185,10 +185,27 @@ export const FOOD_UPGRADES = [
   },
 ];
 
-const SAVE_KEY = 'aquawealth_3d_save_v1';
+export const SAVE_SCHEMA_VERSION = 1;
+const GUEST_SAVE_KEY = 'aquawealth_3d_save_v1';
+const USER_SAVE_PREFIX = 'aquawealth_3d_save_uid_';
+const VALID_LIGHT_MODES = new Set(['daylight', 'sunset', 'abyss']);
+const VALID_SPECIES_IDS = new Set(Object.keys(FISH_SPECIES));
+const MAX_FISH_COUNT = 24;
+const MAX_MONEY = 1000000000;
+
+function getStorageKey(uid = null) {
+  return uid ? `${USER_SAVE_PREFIX}${uid}` : GUEST_SAVE_KEY;
+}
+
+function clampInt(val, min, max, fallback) {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(min, Math.min(max, Math.floor(num)));
+}
 
 export function createInitialState() {
   return {
+    schemaVersion: SAVE_SCHEMA_VERSION,
     money: 100,
     totalEarned: 0,
     fish: [
@@ -212,38 +229,154 @@ export function createInitialState() {
     lightMode: 'daylight',
     muted: false,
     nextFishSeq: 3,
+    updatedAtMs: 0,
   };
 }
 
-export function loadState() {
+/**
+ * Normalizes and clamps any loaded state (local or cloud) so all values
+ * strictly satisfy both gameplay bounds and Firestore Security Rules.
+ */
+export function sanitizeState(raw) {
+  const base = createInitialState();
+  if (!raw || typeof raw !== 'object') return base;
+
+  const rawMoney = clampInt(raw.money, 0, MAX_MONEY, base.money);
+  const rawEarned = clampInt(raw.totalEarned, 0, MAX_MONEY, base.totalEarned);
+  const totalEarned = Math.max(rawEarned, Math.max(0, rawMoney - 100));
+
+  const rawFish = Array.isArray(raw.fish) ? raw.fish.slice(0, MAX_FISH_COUNT) : [];
+  const fish = [];
+  for (let i = 0; i < rawFish.length; i++) {
+    const f = rawFish[i];
+    if (!f || typeof f !== 'object') continue;
+    const species = VALID_SPECIES_IDS.has(f.species) ? f.species : 'guppy';
+    const id =
+      typeof f.id === 'string' && f.id.trim().length > 0
+        ? f.id.trim().slice(0, 32)
+        : `f${i + 1}`;
+    fish.push({
+      id,
+      species,
+      level: clampInt(f.level, 1, 5, 1),
+      xp: clampInt(f.xp, 0, 100, 0),
+    });
+  }
+  const safeFish = fish.length > 0 ? fish : base.fish;
+
+  const eq = raw.equipment && typeof raw.equipment === 'object' ? raw.equipment : {};
+  const equipment = {
+    airStone: clampInt(eq.airStone, 0, 3, 0),
+    reefDecor: clampInt(eq.reefDecor, 0, 3, 0),
+    ledLamp: clampInt(eq.ledLamp, 0, 3, 0),
+    treasureChest: clampInt(eq.treasureChest, 0, 2, 0),
+    collectorCrab: clampInt(eq.collectorCrab, 0, 2, 0),
+    autoFeeder: clampInt(eq.autoFeeder, 0, 2, 0),
+    heater: clampInt(eq.heater, 0, 2, 0),
+  };
+
+  const up = raw.upgrades && typeof raw.upgrades === 'object' ? raw.upgrades : {};
+  const upgrades = {
+    foodQuality: clampInt(up.foodQuality, 1, 4, 1),
+    multiDrop: clampInt(up.multiDrop, 1, 4, 1),
+    coinMagnet: clampInt(up.coinMagnet, 1, 3, 1),
+  };
+
+  const lightMode = VALID_LIGHT_MODES.has(raw.lightMode) ? raw.lightMode : base.lightMode;
+  const muted = Boolean(raw.muted);
+  const nextFishSeq = clampInt(raw.nextFishSeq, safeFish.length + 1, 1000000, safeFish.length + 1);
+  const updatedAtMs = Number.isFinite(Number(raw.updatedAtMs)) ? Math.max(0, Number(raw.updatedAtMs)) : 0;
+
+  return {
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    money: rawMoney,
+    totalEarned,
+    fish: safeFish,
+    equipment,
+    upgrades,
+    lightMode,
+    muted,
+    nextFishSeq,
+    updatedAtMs,
+  };
+}
+
+/**
+ * Builds the exact whitelisted JSON payload accepted by Firestore Security Rules.
+ */
+export function buildCloudPayload(state) {
+  const clean = sanitizeState(state);
+  return {
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    money: clean.money,
+    totalEarned: clean.totalEarned,
+    fish: clean.fish,
+    equipment: clean.equipment,
+    upgrades: clean.upgrades,
+    lightMode: clean.lightMode,
+    muted: clean.muted,
+    nextFishSeq: clean.nextFishSeq,
+  };
+}
+
+/**
+ * Returns true if the save has progressed beyond the untouched starter tank.
+ */
+export function hasMeaningfulProgress(state) {
+  if (!state) return false;
+  if (state.totalEarned > 0 || state.money !== 100) return true;
+  if (Array.isArray(state.fish) && state.fish.length > 2) return true;
+  if (Array.isArray(state.fish) && state.fish.some((f) => f.level > 1 || f.xp > 0 || f.species !== 'guppy')) {
+    return true;
+  }
+  if (Object.values(state.equipment || {}).some((tier) => tier > 0)) return true;
+  if (Object.values(state.upgrades || {}).some((tier) => tier > 1)) return true;
+  return false;
+}
+
+/**
+ * Compares two game states (ignoring timestamps/audio/light preferences)
+ * to check whether a local vs cloud conflict prompt is needed.
+ */
+export function areSavesEquivalent(a, b) {
+  if (!a || !b) return false;
+  const ca = buildCloudPayload(a);
+  const cb = buildCloudPayload(b);
+  return (
+    ca.money === cb.money &&
+    ca.totalEarned === cb.totalEarned &&
+    ca.fish.length === cb.fish.length &&
+    JSON.stringify(ca.fish) === JSON.stringify(cb.fish) &&
+    JSON.stringify(ca.equipment) === JSON.stringify(cb.equipment) &&
+    JSON.stringify(ca.upgrades) === JSON.stringify(cb.upgrades)
+  );
+}
+
+export function loadState(uid = null) {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(getStorageKey(uid));
     if (!raw) return createInitialState();
     const parsed = JSON.parse(raw);
-    const base = createInitialState();
-    return {
-      ...base,
-      ...parsed,
-      equipment: { ...base.equipment, ...(parsed.equipment || {}) },
-      upgrades: { ...base.upgrades, ...(parsed.upgrades || {}) },
-      fish: Array.isArray(parsed.fish) && parsed.fish.length > 0 ? parsed.fish : base.fish,
-    };
+    return sanitizeState(parsed);
   } catch {
     return createInitialState();
   }
 }
 
-export function saveState(state) {
+export function saveState(state, uid = null) {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    const clean = sanitizeState(state);
+    clean.updatedAtMs = Date.now();
+    state.updatedAtMs = clean.updatedAtMs;
+    localStorage.setItem(getStorageKey(uid), JSON.stringify(clean));
   } catch {
     // Ignore storage quota errors
   }
 }
 
-export function clearSavedState() {
+export function clearSavedState(uid = null) {
   try {
-    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(getStorageKey(uid));
   } catch {
     // Ignore
   }

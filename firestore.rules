@@ -1,0 +1,96 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function isValidIntRange(val, min, max) {
+      return val is int && val >= min && val <= max;
+    }
+
+    function isValidNumRange(val, min, max) {
+      return (val is int || val is float) && val >= min && val <= max;
+    }
+
+    function isValidEquipment(eq) {
+      return eq is map
+        && eq.keys().hasOnly([
+          'airStone',
+          'reefDecor',
+          'ledLamp',
+          'treasureChest',
+          'collectorCrab',
+          'autoFeeder',
+          'heater'
+        ])
+        && isValidIntRange(eq.airStone, 0, 3)
+        && isValidIntRange(eq.reefDecor, 0, 3)
+        && isValidIntRange(eq.ledLamp, 0, 3)
+        && isValidIntRange(eq.treasureChest, 0, 2)
+        && isValidIntRange(eq.collectorCrab, 0, 2)
+        && isValidIntRange(eq.autoFeeder, 0, 2)
+        && isValidIntRange(eq.heater, 0, 2);
+    }
+
+    function isValidUpgrades(up) {
+      return up is map
+        && up.keys().hasOnly(['foodQuality', 'multiDrop', 'coinMagnet'])
+        && isValidIntRange(up.foodQuality, 1, 4)
+        && isValidIntRange(up.multiDrop, 1, 4)
+        && isValidIntRange(up.coinMagnet, 1, 3);
+    }
+
+    function isValidFishItem(fish) {
+      return fish is map
+        && fish.keys().hasOnly(['id', 'species', 'level', 'xp'])
+        && fish.id is string && fish.id.size() >= 1 && fish.id.size() <= 32
+        && fish.species in ['guppy', 'tetra', 'clownfish', 'angelfish', 'discus', 'arowana']
+        && isValidIntRange(fish.level, 1, 5)
+        && isValidIntRange(fish.xp, 0, 100);
+    }
+
+    function isValidSavePayload(data) {
+      return data.keys().hasOnly([
+          'schemaVersion',
+          'money',
+          'totalEarned',
+          'fish',
+          'equipment',
+          'upgrades',
+          'lightMode',
+          'muted',
+          'nextFishSeq',
+          'updatedAt'
+        ])
+        && data.schemaVersion == 1
+        && isValidNumRange(data.money, 0, 1000000000)
+        && isValidNumRange(data.totalEarned, 0, 1000000000)
+        && data.money <= data.totalEarned + 100
+        && data.fish is list
+        && data.fish.size() >= 1
+        && data.fish.size() <= 24
+        && isValidFishItem(data.fish[0])
+        && isValidEquipment(data.equipment)
+        && isValidUpgrades(data.upgrades)
+        && data.lightMode in ['daylight', 'sunset', 'abyss']
+        && data.muted is bool
+        && isValidIntRange(data.nextFishSeq, 1, 1000000)
+        && data.updatedAt == request.time;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidSavePayload(request.resource.data);
+      allow update: if isOwner(userId)
+        && isValidSavePayload(request.resource.data)
+        && (!('updatedAt' in resource.data) || request.time >= resource.data.updatedAt + duration.value(3, 's'));
+      allow delete: if isOwner(userId);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
