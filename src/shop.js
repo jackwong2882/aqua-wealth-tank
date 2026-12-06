@@ -1,4 +1,5 @@
 import { EQUIPMENT_CATALOG, FISH_SPECIES, FOOD_UPGRADES } from './state.js';
+import { t } from './i18n.js';
 
 export const MAX_FISH = 24;
 
@@ -57,8 +58,8 @@ export class ShopUI {
     this.lastState = state;
     this.moneyEl.textContent = `$${Math.floor(state.money).toLocaleString()}`;
     this.fishCountEl.textContent = `${state.fish.length}/${MAX_FISH}`;
-    const foodUpgrade = FOOD_UPGRADES[0];
-    this.foodTierEl.textContent = foodUpgrade.tierNames[state.upgrades.foodQuality - 1] || 'Basic Flakes';
+    const foodIdx = Math.max(0, Math.min(3, (state.upgrades.foodQuality || 1) - 1));
+    this.foodTierEl.textContent = t(`up.foodQuality.t${foodIdx}`);
     this.earnedEl.textContent = `$${Math.floor(state.totalEarned).toLocaleString()}`;
 
     // Refresh button disabled states without rebuilding DOM when possible
@@ -86,11 +87,11 @@ export class ShopUI {
         const owned = counts[sp.id] || 0;
         const card = this._createCard({
           emoji: sp.emoji,
-          name: sp.name,
-          badge: owned > 0 ? `Owned: ${owned}` : `$${sp.baseCoin} drop`,
+          name: t(`fish.${sp.id}.name`),
+          badge: owned > 0 ? t('shop.owned', { count: owned }) : t('shop.dropBase', { amount: sp.baseCoin }),
           badgeOwned: owned > 0,
-          desc: sp.desc,
-          btnText: atCap ? 'Tank Full' : `Buy — $${sp.cost}`,
+          desc: t(`fish.${sp.id}.desc`),
+          btnText: atCap ? t('shop.tankFull') : t('shop.buy', { cost: sp.cost }),
           cost: sp.cost,
           disabled: atCap || state.money < sp.cost,
           maxed: false,
@@ -107,11 +108,13 @@ export class ShopUI {
 
         const card = this._createCard({
           emoji: eq.emoji,
-          name: eq.name,
-          badge: isMax ? 'MAXED' : `Tier ${tier}/${eq.maxTier}`,
+          name: t(`eq.${eq.id}.name`),
+          badge: isMax ? t('shop.maxed') : t('shop.tier', { tier, max: eq.maxTier }),
           badgeOwned: tier > 0,
-          desc: eq.desc,
-          btnText: isMax ? 'Installed (Max)' : `${tier === 0 ? 'Install' : 'Upgrade'} — $${nextCost}`,
+          desc: t(`eq.${eq.id}.desc`),
+          btnText: isMax
+            ? t('shop.installedMax')
+            : (tier === 0 ? t('shop.install', { cost: nextCost }) : t('shop.upgrade', { cost: nextCost })),
           cost: nextCost,
           disabled: isMax || state.money < nextCost,
           maxed: isMax,
@@ -124,16 +127,18 @@ export class ShopUI {
         const tier = state.upgrades[up.id] || 1;
         const isMax = tier >= up.maxTier;
         const nextCost = isMax ? 0 : up.costs[tier];
-        const currentLabel = up.tierNames[tier - 1];
-        const nextLabel = isMax ? currentLabel : up.tierNames[tier];
+        const currentLabel = t(`up.${up.id}.t${tier - 1}`);
+        const nextLabel = isMax ? currentLabel : t(`up.${up.id}.t${tier}`);
 
         const card = this._createCard({
           emoji: up.emoji,
-          name: up.name,
-          badge: isMax ? 'MAXED' : `Lv ${tier}/${up.maxTier}`,
+          name: t(`up.${up.id}.name`),
+          badge: isMax ? t('shop.maxed') : t('shop.level', { tier, max: up.maxTier }),
           badgeOwned: tier > 1,
-          desc: `${up.desc} Current: ${currentLabel}.`,
-          btnText: isMax ? `Maxed (${currentLabel})` : `${nextLabel} — $${nextCost}`,
+          desc: `${t(`up.${up.id}.desc`)} ${t('shop.current', { label: currentLabel })}`,
+          btnText: isMax
+            ? t('shop.maxedWithLabel', { label: currentLabel })
+            : t('shop.nextTier', { label: nextLabel, cost: nextCost }),
           cost: nextCost,
           disabled: isMax || state.money < nextCost,
           maxed: isMax,

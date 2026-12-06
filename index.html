@@ -15,49 +15,50 @@
   <!-- Top HUD Bar -->
   <header class="hud-top">
     <div class="hud-stats">
-      <div class="stat-pill money-pill" title="Your Aquarium Funds">
+      <div class="stat-pill money-pill" data-i18n-title="hud.balanceTitle" title="Your Aquarium Funds">
         <span class="stat-icon">🪙</span>
         <div class="stat-text">
-          <span class="stat-label">Balance</span>
+          <span class="stat-label" data-i18n="hud.balance">Balance</span>
           <span id="money-display" class="stat-value">$100</span>
         </div>
       </div>
 
-      <div class="stat-pill" title="Living Fish in Tank">
+      <div class="stat-pill" data-i18n-title="hud.fishTitle" title="Living Fish in Tank">
         <span class="stat-icon">🐠</span>
         <div class="stat-text">
-          <span class="stat-label">Fish</span>
+          <span class="stat-label" data-i18n="hud.fish">Fish</span>
           <span id="fish-count-display" class="stat-value">2</span>
         </div>
       </div>
 
-      <div class="stat-pill" title="Current Food Grade">
+      <div class="stat-pill" data-i18n-title="hud.foodTitle" title="Current Food Grade">
         <span class="stat-icon">🍤</span>
         <div class="stat-text">
-          <span class="stat-label">Food</span>
+          <span class="stat-label" data-i18n="hud.food">Food</span>
           <span id="food-tier-display" class="stat-value">Basic Flakes</span>
         </div>
       </div>
 
-      <div class="stat-pill" title="Total Coins Collected">
+      <div class="stat-pill" data-i18n-title="hud.earnedTitle" title="Total Coins Collected">
         <span class="stat-icon">✨</span>
         <div class="stat-text">
-          <span class="stat-label">Earned</span>
+          <span class="stat-label" data-i18n="hud.earned">Earned</span>
           <span id="earned-display" class="stat-value">$0</span>
         </div>
       </div>
     </div>
 
     <div class="hud-controls">
-      <button id="btn-camera-front" class="icon-btn active" title="Front View">Front</button>
-      <button id="btn-camera-angle" class="icon-btn" title="Isometric Angle">Angle</button>
-      <button id="btn-camera-top" class="icon-btn" title="Top-Down View">Top</button>
-      <button id="btn-light-mode" class="icon-btn" title="Cycle Tank Lighting">☀️ Daylight</button>
-      <button id="btn-sound" class="icon-btn" title="Toggle Sound">🔊</button>
-      <button id="btn-reset" class="icon-btn danger" title="Reset Tank Progress">↺</button>
+      <button id="btn-camera-front" class="icon-btn active" data-i18n="btn.front" data-i18n-title="btn.frontTitle" title="Front View">Front</button>
+      <button id="btn-camera-angle" class="icon-btn" data-i18n="btn.angle" data-i18n-title="btn.angleTitle" title="Isometric Angle">Angle</button>
+      <button id="btn-camera-top" class="icon-btn" data-i18n="btn.top" data-i18n-title="btn.topTitle" title="Top-Down View">Top</button>
+      <button id="btn-light-mode" class="icon-btn" data-i18n-title="btn.lightTitle" title="Cycle Tank Lighting">☀️ Daylight</button>
+      <button id="btn-sound" class="icon-btn" data-i18n-title="btn.soundTitle" title="Toggle Sound">🔊</button>
+      <button id="btn-reset" class="icon-btn danger" data-i18n-title="btn.resetTitle" title="Reset Tank Progress">↺</button>
+      <button id="btn-settings" class="icon-btn" data-i18n-title="btn.settingsTitle" title="Game Settings" aria-label="Game Settings">⚙️</button>
 
       <div id="auth-widget" class="auth-widget">
-        <button id="btn-google-login" class="icon-btn google-btn" title="Sign in with Google to save progress in the cloud">
+        <button id="btn-google-login" class="icon-btn google-btn" data-i18n-title="auth.signInTitle" title="Sign in with Google to save progress in the cloud">
           <svg class="google-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.9-5.4 3.9-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.8 3.5 14.6 2.6 12 2.6 6.8 2.6 2.6 6.8 2.6 12s4.2 9.4 9.4 9.4c5.4 0 9-3.8 9-9.1 0-.6-.1-1.1-.2-1.6H12z"/>
           </svg>
@@ -70,6 +71,7 @@
             class="icon-btn account-trigger"
             aria-haspopup="true"
             aria-expanded="false"
+            data-i18n-title="auth.accountTitle"
             title="Account &amp; Cloud Save"
           >
             <img id="account-avatar" class="account-avatar hidden" alt="" referrerpolicy="no-referrer" />
@@ -84,8 +86,8 @@
               <div id="account-sync-text" class="dropdown-sync-text">☁️ Synced to Google Cloud</div>
             </div>
             <div class="dropdown-divider"></div>
-            <button id="btn-cloud-sync" class="dropdown-item" role="menuitem">☁️ Save to Cloud Now</button>
-            <button id="btn-google-logout" class="dropdown-item danger" role="menuitem">↪ Sign out</button>
+            <button id="btn-cloud-sync" class="dropdown-item" role="menuitem" data-i18n="auth.saveNow">☁️ Save to Cloud Now</button>
+            <button id="btn-google-logout" class="dropdown-item danger" role="menuitem" data-i18n="auth.signOut">↪ Sign out</button>
           </div>
         </div>
       </div>
@@ -94,30 +96,88 @@
 
   <!-- Helpful Hint Pill -->
   <div id="hint-banner" class="hint-banner">
-    <span><strong>Left-Click</strong> tank to drop food • <strong>Click</strong> coins/gems to collect • <strong>Right-Drag</strong> to orbit camera</span>
+    <span><strong data-i18n="hint.part1">Left-Click</strong><span data-i18n="hint.part2"> tank to drop food • </span><strong data-i18n="hint.part3">Click</strong><span data-i18n="hint.part4"> coins/gems to collect • </span><strong data-i18n="hint.part5">Right-Drag</strong><span data-i18n="hint.part6"> to orbit camera</span></span>
     <button id="btn-dismiss-hint" aria-label="Dismiss hint">✕</button>
   </div>
 
   <!-- Selected Fish Inspector (shows when hovering or clicking a fish? Or quick stats) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
+  <!-- Game Settings Modal -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card settings-modal-card">
+      <div class="modal-header-row">
+        <h3 id="settings-modal-title" data-i18n="settings.title">⚙️ Game Settings</h3>
+        <button id="btn-close-settings" class="modal-close-btn" aria-label="Close settings">✕</button>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title" data-i18n="settings.secLanguage">Language</div>
+        <div class="setting-row">
+          <span class="setting-label" data-i18n="settings.languageLabel">Display Language</span>
+          <div class="segmented-control" role="group">
+            <button id="btn-lang-en" class="seg-btn" type="button">English</button>
+            <button id="btn-lang-zh" class="seg-btn" type="button">繁體中文</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title" data-i18n="settings.secAudio">Audio</div>
+        <div class="setting-row">
+          <span class="setting-label" data-i18n="settings.soundEffects">Sound Effects</span>
+          <button id="btn-setting-sound" class="toggle-pill" type="button" aria-pressed="true">On</button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label" data-i18n="settings.volume">Volume</span>
+          <div class="volume-control">
+            <input id="input-volume" class="volume-slider" type="range" min="0" max="100" step="5" value="80" />
+            <span id="volume-value-label" class="volume-value">80%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title" data-i18n="settings.secGraphics">Graphics &amp; Display</div>
+        <div class="setting-row setting-row-stack">
+          <div class="setting-row-top">
+            <span class="setting-label" data-i18n="settings.graphicsQuality">Graphics Quality</span>
+            <div class="segmented-control" role="group">
+              <button id="btn-quality-high" class="seg-btn" type="button" data-i18n="settings.qualityHigh">High</button>
+              <button id="btn-quality-low" class="seg-btn" type="button" data-i18n="settings.qualityLow">Low (Smooth)</button>
+            </div>
+          </div>
+          <p class="setting-hint" data-i18n="settings.graphicsHint">Switch to Low if the tank feels laggy on your device.</p>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label" data-i18n="settings.floatingPopups">Floating +$ Popups</span>
+          <button id="btn-setting-floating" class="toggle-pill" type="button" aria-pressed="true">On</button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label" data-i18n="settings.controlHints">Control Hint Banner</span>
+          <button id="btn-setting-hints" class="toggle-pill" type="button" aria-pressed="true">On</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Cloud vs Local Save Conflict Modal -->
   <div id="sync-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
     <div class="modal-card">
-      <h3 id="sync-modal-title">Choose Aquarium Progress</h3>
-      <p class="modal-subtitle">Both your Google Cloud save and this device have aquarium progress. Pick which one to keep:</p>
+      <h3 id="sync-modal-title" data-i18n="conflict.title">Choose Aquarium Progress</h3>
+      <p class="modal-subtitle" data-i18n="conflict.subtitle">Both your Google Cloud save and this device have aquarium progress. Pick which one to keep:</p>
       <div class="save-compare-grid">
         <div class="save-option-card">
-          <div class="save-option-header">☁️ Google Cloud Save</div>
+          <div class="save-option-header" data-i18n="conflict.cloudHeader">☁️ Google Cloud Save</div>
           <div id="cloud-save-summary" class="save-option-stats"></div>
           <div id="cloud-save-time" class="save-option-time"></div>
-          <button id="btn-choose-cloud" class="modal-btn primary">Load Cloud Save</button>
+          <button id="btn-choose-cloud" class="modal-btn primary" data-i18n="conflict.loadCloud">Load Cloud Save</button>
         </div>
         <div class="save-option-card">
-          <div class="save-option-header">💻 This Device (Local)</div>
+          <div class="save-option-header" data-i18n="conflict.localHeader">💻 This Device (Local)</div>
           <div id="local-save-summary" class="save-option-stats"></div>
           <div id="local-save-time" class="save-option-time"></div>
-          <button id="btn-choose-local" class="modal-btn secondary">Keep Local &amp; Upload</button>
+          <button id="btn-choose-local" class="modal-btn secondary" data-i18n="conflict.keepLocal">Keep Local &amp; Upload</button>
         </div>
       </div>
     </div>
@@ -127,14 +187,14 @@
   <aside id="shop-panel" class="shop-panel">
     <div class="shop-header">
       <div class="shop-title-row">
-        <h2>Aquarium Shop</h2>
+        <h2 data-i18n="shop.title">Aquarium Shop</h2>
         <div class="shop-tabs" role="tablist">
-          <button class="tab-btn active" data-tab="fish" role="tab" aria-selected="true">🐠 Fish</button>
-          <button class="tab-btn" data-tab="equipment" role="tab" aria-selected="false">⚙️ Equipment</button>
-          <button class="tab-btn" data-tab="food" role="tab" aria-selected="false">🍤 Food &amp; Care</button>
+          <button class="tab-btn active" data-tab="fish" role="tab" aria-selected="true" data-i18n="shop.tabFish">🐠 Fish</button>
+          <button class="tab-btn" data-tab="equipment" role="tab" aria-selected="false" data-i18n="shop.tabEquipment">⚙️ Equipment</button>
+          <button class="tab-btn" data-tab="food" role="tab" aria-selected="false" data-i18n="shop.tabFood">🍤 Food &amp; Care</button>
         </div>
       </div>
-      <button id="btn-toggle-shop" class="toggle-shop-btn" title="Collapse/Expand Shop">▼</button>
+      <button id="btn-toggle-shop" class="toggle-shop-btn" data-i18n-title="shop.toggleTitle" title="Collapse/Expand Shop">▼</button>
     </div>
 
     <div id="shop-items" class="shop-items"></div>

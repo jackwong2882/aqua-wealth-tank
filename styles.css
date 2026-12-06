@@ -9,7 +9,7 @@
   --danger: #ff6b7a;
   --text-main: #eef8ff;
   --text-muted: #98bcd4;
-  --font: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font: 'Inter', 'PingFang HK', 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
 * {
@@ -148,6 +148,7 @@ html, body {
   font-size: 16px;
   font-weight: 700;
   color: var(--text-main);
+  white-space: nowrap;
 }
 
 .money-pill .stat-value {
@@ -164,6 +165,7 @@ html, body {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   backdrop-filter: blur(12px);
   transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
 }
@@ -287,7 +289,7 @@ html, body {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  min-width: 215px;
+  min-width: 228px;
   padding: 8px;
   background: rgba(8, 25, 43, 0.96);
   border: 1px solid rgba(56, 226, 255, 0.35);
@@ -383,11 +385,173 @@ html, body {
 .modal-card {
   width: 100%;
   max-width: 520px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
   background: rgba(8, 25, 43, 0.96);
   border: 1px solid rgba(56, 226, 255, 0.38);
   border-radius: 18px;
   padding: 20px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+
+.settings-modal-card {
+  max-width: 456px;
+}
+
+.modal-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.modal-header-row h3 {
+  margin-bottom: 0;
+}
+
+.modal-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.modal-close-btn:hover {
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+.settings-section {
+  padding: 12px 0;
+  border-top: 1px solid rgba(135, 224, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-row-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.setting-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.setting-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.setting-hint {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.segmented-control {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(135, 224, 255, 0.18);
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.seg-btn {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.seg-btn:hover {
+  color: var(--text-main);
+}
+
+.seg-btn.active {
+  background: rgba(56, 226, 255, 0.22);
+  border-color: rgba(56, 226, 255, 0.55);
+  color: #ffffff;
+}
+
+.toggle-pill {
+  min-width: 68px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(135, 224, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.toggle-pill.on {
+  border-color: rgba(62, 240, 168, 0.5);
+  background: rgba(62, 240, 168, 0.18);
+  color: var(--emerald);
+}
+
+.volume-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.volume-slider {
+  width: 132px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.volume-slider:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.volume-value {
+  min-width: 38px;
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
 }
 
 .modal-card h3 {
@@ -600,6 +764,7 @@ html, body {
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: all 0.15s ease;
 }
 
@@ -636,7 +801,7 @@ html, body {
 }
 
 .shop-card {
-  flex: 0 0 218px;
+  flex: 0 0 226px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;

@@ -7,8 +7,8 @@
 
 ## 1. 最新狀態總覽
 - **最後更新日期**：2026-12-06
-- **目前主線功能**：Google 一鍵登入 + Cloud Firestore 個人雲端存檔
-- **目前階段**：已完成 Google 一鍵登入、右上角收合式帳號 Dropdown、Cloud Firestore 個人雲端存檔與安全規則（`firestore.rules`），已重新打包 `bundle.js` 並推送至 GitHub Pages
+- **目前主線功能**：遊戲設定（Settings）+ 中英雙語切換（`English` / `繁體中文`）
+- **目前階段**：已完成 Google 登入／Firestore 雲端存檔，並完成遊戲設定彈窗與中英雙語即時切換（UAT 全數通過），已重新打包 `bundle.js` 並推送至 GitHub Pages
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
   - **登入與資料庫**：Firebase Authentication（Google Sign-In，`prompt: 'select_account'` 彈窗揀帳號）+ Cloud Firestore（Hong Kong / `asia-east2`）
@@ -38,6 +38,7 @@
 - [x] **第 4 步**：更新 `src/state.js` 實作訪客槽／帳號槽 `localStorage` 隔離、資料清洗（`sanitizeState`）與進度比對
 - [x] **第 5 步**：更新 `index.html`、`styles.css`、`src/main.js` 加入 HUD Google 登入按鈕、頭像（僅允許 `https://`）、名稱（`textContent` 防 XSS）、同步狀態按鈕、本機 vs 雲端衝突選擇彈窗及離開頁面自動補存
 - [x] **第 6 步**：已重新打包 `bundle.js`，完成 `http://localhost:8765` UAT 並 `git push` 上線 GitHub Pages
+- [x] **第 7 步（Settings & 雙語）**：新增 `src/i18n.js`（依系統語言自動預設 `English` / `繁體中文`）、`src/prefs.js`（獨立本機偏好 `aquawealth_3d_prefs_v1`，不影響 `firestore.rules`）、`⚙️` 設定彈窗（語言、音效開關與音量滑桿、High/Low 畫質模式、飄浮 `+$` 開關、提示列開關），並重新打包 `bundle.js`
 
 ---
 

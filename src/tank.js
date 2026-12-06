@@ -26,6 +26,15 @@ export class AquariumTank {
     this.ledBar = null;
     this.ledStripMat = null;
     this.heaterGlowMat = null;
+    this.graphicsQuality = 'high';
+    this._waterFrameCounter = 0;
+    this._tempBubbleGeo = new THREE.SphereGeometry(0.06, 8, 8);
+    this._tempBubbleMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe6fbff,
+      transparent: true,
+      opacity: 0.65,
+      roughness: 0.05,
+    });
 
     this.equipmentGroups = {
       airStone: new THREE.Group(),
@@ -276,15 +285,25 @@ export class AquariumTank {
     );
   }
 
+  setGraphicsQuality(quality) {
+    this.graphicsQuality = quality === 'low' ? 'low' : 'high';
+    const isLow = this.graphicsQuality === 'low';
+    if (this.causticMat) {
+      this.causticMat.opacity = isLow ? 0.16 : 0.32;
+    }
+    let ambientIdx = 0;
+    for (const b of this.bubbles) {
+      if (b.source === 'ambient') {
+        b.mesh.visible = !isLow || ambientIdx < 10;
+        ambientIdx++;
+      }
+    }
+  }
+
   spawnBubble(x, y, z, scale = 0.7, speed = 1.4) {
-    const geo = new THREE.SphereGeometry(0.06, 8, 8);
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: 0xe6fbff,
-      transparent: true,
-      opacity: 0.65,
-      roughness: 0.05,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
+    const maxBubbles = this.graphicsQuality === 'low' ? 28 : 64;
+    if (this.bubbles.length >= maxBubbles) return;
+    const mesh = new THREE.Mesh(this._tempBubbleGeo, this._tempBubbleMat);
     mesh.scale.setScalar(scale);
     mesh.position.set(x, y, z);
     this.group.add(mesh);
@@ -316,6 +335,15 @@ export class AquariumTank {
     this.ledBar = null;
     this.ledStripMat = null;
     this.heaterGlowMat = null;
+    this.graphicsQuality = 'high';
+    this._waterFrameCounter = 0;
+    this._tempBubbleGeo = new THREE.SphereGeometry(0.06, 8, 8);
+    this._tempBubbleMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe6fbff,
+      transparent: true,
+      opacity: 0.65,
+      roughness: 0.05,
+    });
 
     if (equipment.airStone > 0) this._buildAirStone(equipment.airStone);
     if (equipment.reefDecor > 0) this._buildReefDecor(equipment.reefDecor);
@@ -671,15 +699,18 @@ export class AquariumTank {
    * collector crabs, and auto-feeder arm.
    */
   update(dt, elapsed, { equipment, coins, hungryCount, onSpawnChestBonus, onAutoFeed, onCollectCoin }) {
-    // 1. Water surface wave
+    // 1. Water surface wave (throttled in Low graphics mode)
     if (this.waterSurface) {
-      const pos = this.waterSurface.geometry.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const z = pos.getZ(i);
-        pos.setY(i, Math.sin(x * 0.9 + elapsed * 1.9) * 0.05 + Math.cos(z * 1.1 + elapsed * 1.5) * 0.04);
+      this._waterFrameCounter++;
+      if (this.graphicsQuality !== 'low' || this._waterFrameCounter % 3 === 0) {
+        const pos = this.waterSurface.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          pos.setY(i, Math.sin(x * 0.9 + elapsed * 1.9) * 0.05 + Math.cos(z * 1.1 + elapsed * 1.5) * 0.04);
+        }
+        pos.needsUpdate = true;
       }
-      pos.needsUpdate = true;
     }
 
     // 2. Caustic drift
@@ -689,7 +720,8 @@ export class AquariumTank {
     }
 
     // 3. Air stone bubble emission
-    if (equipment.airStone > 0 && Math.random() < dt * (4 + equipment.airStone * 4.5)) {
+    const bubbleRateScale = this.graphicsQuality === 'low' ? 0.45 : 1.0;
+    if (equipment.airStone > 0 && Math.random() < dt * (4 + equipment.airStone * 4.5) * bubbleRateScale) {
       const { halfW, halfD, sandY } = TANK_BOUNDS;
       this.spawnBubble(
         -halfW + 1.1 + (Math.random() - 0.5) * 0.35,

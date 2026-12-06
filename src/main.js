@@ -28,10 +28,12 @@ import {
   signOutGoogle,
 } from './auth.js';
 import { loadCloudState, CloudSyncManager } from './cloudSave.js';
+import { setLang, t } from './i18n.js';
+import { loadPrefs, savePrefs } from './prefs.js';
 
 const LIGHT_MODES = {
   daylight: {
-    label: '☀️ Daylight',
+    labelKey: 'light.daylight',
     bg: 0x05192b,
     ambient: 0xa6e3ff,
     ambientInt: 1.15,
@@ -39,7 +41,7 @@ const LIGHT_MODES = {
     keyInt: 1.55,
   },
   sunset: {
-    label: '🌅 Sunset Reef',
+    labelKey: 'light.sunset',
     bg: 0x1e1326,
     ambient: 0xffb38a,
     ambientInt: 1.05,
@@ -47,7 +49,7 @@ const LIGHT_MODES = {
     keyInt: 1.5,
   },
   abyss: {
-    label: '🌌 Abyssal Neon',
+    labelKey: 'light.abyss',
     bg: 0x020916,
     ambient: 0x4578ff,
     ambientInt: 0.9,
@@ -58,10 +60,15 @@ const LIGHT_MODES = {
 
 class FishTankGame {
   constructor() {
+    this.prefs = loadPrefs();
+    setLang(this.prefs.lang);
+
     this.currentUser = null;
     this._authSeq = 0;
     this._localDirty = false;
+    this._lastSyncStatus = 'synced';
     this.state = loadState(null);
+    sound.setVolume(this.prefs.volume);
     sound.setMuted(Boolean(this.state.muted));
 
     this.container = document.getElementById('canvas-container');
@@ -72,6 +79,7 @@ class FishTankGame {
 
     this.tank = new AquariumTank(this.scene);
     this.tank.syncEquipment(this.state.equipment);
+    this._applyGraphicsQuality(this.prefs.graphicsQuality);
 
     this.items = new ItemManager(this.scene);
     this.fishEntities = [];
@@ -82,7 +90,6 @@ class FishTankGame {
       onBuyEquipment: (id) => this.buyEquipment(id),
       onBuyFoodUpgrade: (id) => this.buyFoodUpgrade(id),
     });
-    this.shop.render(this.state);
 
     this.cloudSync = new CloudSyncManager({
       onStatusChange: (status) => this._renderSyncBadge(status),
@@ -99,7 +106,9 @@ class FishTankGame {
 
     this._bindControls();
     this._initAuthUI();
-    this._applyLightMode(this.state.lightMode || 'daylight');
+    this._initSettingsUI();
+    this._applyLanguage();
+    this._applyHintVisibility();
 
     this.clock = new THREE.Clock();
     this._saveTimer = 0;
@@ -225,26 +234,28 @@ class FishTankGame {
       this.state.muted = !this.state.muted;
       sound.setMuted(this.state.muted);
       soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
+      this._renderSettingsUI();
       this._persistState({ immediateCloud: false });
     });
 
     // Hint dismiss
     document.getElementById('btn-dismiss-hint').addEventListener('click', () => {
-      document.getElementById('hint-banner').classList.add('hidden');
+      this.prefs.showHints = false;
+      savePrefs(this.prefs);
+      this._applyHintVisibility();
+      this._renderSettingsUI();
     });
 
     // Reset Tank
     document.getElementById('btn-reset').addEventListener('click', () => {
-      const msg = this.currentUser
-        ? 'Reset your aquarium to the starter tank? This will also overwrite your Google Cloud save.'
-        : 'Reset your aquarium to the starter tank?';
+      const msg = this.currentUser ? t('confirm.resetCloud') : t('confirm.resetLocal');
       if (!window.confirm(msg)) return;
 
       const activeUid = this.currentUser ? this.currentUser.uid : null;
       clearSavedState(activeUid);
       this._applyState(createInitialState());
       this._persistState({ immediateCloud: true });
-      this.shop.showToast('Aquarium reset to starter tank!');
+      this.shop.showToast(t('toast.resetDone'));
     });
   }
 
@@ -258,11 +269,181 @@ class FishTankGame {
     sound.setMuted(Boolean(this.state.muted));
     const soundBtn = document.getElementById('btn-sound');
     if (soundBtn) soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
+    this._renderSettingsUI();
 
     this.tank.syncEquipment(this.state.equipment);
     this._spawnSavedFish();
     this._applyLightMode(this.state.lightMode || 'daylight');
     this.shop.render(this.state);
+  }
+
+  _applyGraphicsQuality(quality) {
+    this.prefs.graphicsQuality = quality === 'low' ? 'low' : 'high';
+    const isLow = this.prefs.graphicsQuality === 'low';
+    if (this.renderer) {
+      this.renderer.setPixelRatio(isLow ? 1 : Math.min(window.devicePixelRatio, 2));
+      this.renderer.shadowMap.enabled = !isLow;
+    }
+    if (this.keyLight) {
+      this.keyLight.castShadow = !isLow;
+    }
+    if (this.tank) {
+      this.tank.setGraphicsQuality(this.prefs.graphicsQuality);
+    }
+  }
+
+  _applyHintVisibility() {
+    const banner = document.getElementById('hint-banner');
+    if (banner) {
+      banner.classList.toggle('hidden', !this.prefs.showHints);
+    }
+  }
+
+  _applyLanguage() {
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+      el.title = t(el.dataset.i18nTitle);
+    });
+
+    const settingsBtn = document.getElementById('btn-settings');
+    if (settingsBtn) settingsBtn.setAttribute('aria-label', t('btn.settingsTitle'));
+    const closeSettingsBtn = document.getElementById('btn-close-settings');
+    if (closeSettingsBtn) closeSettingsBtn.setAttribute('aria-label', t('settings.closeLabel'));
+
+    if (this.loginBtn && this.loginBtnLabel) {
+      if (!isCloudEnvironment()) {
+        this.loginBtnLabel.textContent = t('auth.localOnly');
+        this.loginBtn.title = t('auth.localOnlyTitle');
+      } else if (!this.loginBtn.disabled) {
+        this.loginBtnLabel.textContent = t('auth.signIn');
+        this.loginBtn.title = t('auth.signInTitle');
+      }
+    }
+
+    this._applyLightMode(this.state.lightMode || 'daylight');
+    this._renderSyncBadge(this._lastSyncStatus);
+    this._renderSettingsUI();
+    this.shop.render(this.state);
+  }
+
+  _initSettingsUI() {
+    this.settingsModal = document.getElementById('settings-modal');
+    this.btnSettings = document.getElementById('btn-settings');
+    this.btnCloseSettings = document.getElementById('btn-close-settings');
+    this.btnLangEn = document.getElementById('btn-lang-en');
+    this.btnLangZh = document.getElementById('btn-lang-zh');
+    this.btnSettingSound = document.getElementById('btn-setting-sound');
+    this.inputVolume = document.getElementById('input-volume');
+    this.volumeValueLabel = document.getElementById('volume-value-label');
+    this.btnQualityHigh = document.getElementById('btn-quality-high');
+    this.btnQualityLow = document.getElementById('btn-quality-low');
+    this.btnSettingFloating = document.getElementById('btn-setting-floating');
+    this.btnSettingHints = document.getElementById('btn-setting-hints');
+
+    const closeSettings = () => {
+      this.settingsModal.classList.add('hidden');
+    };
+    this._closeSettingsModal = closeSettings;
+
+    this.btnSettings.addEventListener('click', () => {
+      if (this._closeAccountDropdown) this._closeAccountDropdown();
+      this._renderSettingsUI();
+      this.settingsModal.classList.remove('hidden');
+    });
+
+    this.btnCloseSettings.addEventListener('click', closeSettings);
+    this.settingsModal.addEventListener('click', (e) => {
+      if (e.target === this.settingsModal) closeSettings();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !this.settingsModal.classList.contains('hidden')) {
+        closeSettings();
+      }
+    });
+
+    const switchLang = (lang) => {
+      if (this.prefs.lang === lang) return;
+      this.prefs.lang = setLang(lang);
+      savePrefs(this.prefs);
+      this._applyLanguage();
+    };
+    this.btnLangEn.addEventListener('click', () => switchLang('en'));
+    this.btnLangZh.addEventListener('click', () => switchLang('zh-HK'));
+
+    this.btnSettingSound.addEventListener('click', () => {
+      this.state.muted = !this.state.muted;
+      sound.setMuted(this.state.muted);
+      const soundBtn = document.getElementById('btn-sound');
+      if (soundBtn) soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
+      this._renderSettingsUI();
+      this._persistState({ immediateCloud: false });
+      if (!this.state.muted) sound.playVolumePreview();
+    });
+
+    this.inputVolume.addEventListener('input', () => {
+      const pct = Number(this.inputVolume.value);
+      this.prefs.volume = Math.max(0, Math.min(1, pct / 100));
+      sound.setVolume(this.prefs.volume);
+      this.volumeValueLabel.textContent = `${Math.round(this.prefs.volume * 100)}%`;
+    });
+
+    this.inputVolume.addEventListener('change', () => {
+      savePrefs(this.prefs);
+      if (!this.state.muted) sound.playVolumePreview();
+    });
+
+    const switchQuality = (q) => {
+      this._applyGraphicsQuality(q);
+      savePrefs(this.prefs);
+      this._renderSettingsUI();
+    };
+    this.btnQualityHigh.addEventListener('click', () => switchQuality('high'));
+    this.btnQualityLow.addEventListener('click', () => switchQuality('low'));
+
+    this.btnSettingFloating.addEventListener('click', () => {
+      this.prefs.showFloatingText = !this.prefs.showFloatingText;
+      savePrefs(this.prefs);
+      this._renderSettingsUI();
+    });
+
+    this.btnSettingHints.addEventListener('click', () => {
+      this.prefs.showHints = !this.prefs.showHints;
+      savePrefs(this.prefs);
+      this._applyHintVisibility();
+      this._renderSettingsUI();
+    });
+  }
+
+  _renderSettingsUI() {
+    if (!this.btnLangEn) return;
+    const soundOn = !this.state.muted;
+    const onLabel = t('settings.on');
+    const offLabel = t('settings.off');
+
+    this.btnLangEn.classList.toggle('active', this.prefs.lang === 'en');
+    this.btnLangZh.classList.toggle('active', this.prefs.lang === 'zh-HK');
+
+    this.btnSettingSound.classList.toggle('on', soundOn);
+    this.btnSettingSound.setAttribute('aria-pressed', String(soundOn));
+    this.btnSettingSound.textContent = soundOn ? onLabel : offLabel;
+
+    const pct = Math.round(this.prefs.volume * 100);
+    this.inputVolume.value = String(pct);
+    this.inputVolume.disabled = !soundOn;
+    this.volumeValueLabel.textContent = `${pct}%`;
+
+    this.btnQualityHigh.classList.toggle('active', this.prefs.graphicsQuality === 'high');
+    this.btnQualityLow.classList.toggle('active', this.prefs.graphicsQuality === 'low');
+
+    this.btnSettingFloating.classList.toggle('on', this.prefs.showFloatingText);
+    this.btnSettingFloating.setAttribute('aria-pressed', String(this.prefs.showFloatingText));
+    this.btnSettingFloating.textContent = this.prefs.showFloatingText ? onLabel : offLabel;
+
+    this.btnSettingHints.classList.toggle('on', this.prefs.showHints);
+    this.btnSettingHints.setAttribute('aria-pressed', String(this.prefs.showHints));
+    this.btnSettingHints.textContent = this.prefs.showHints ? onLabel : offLabel;
   }
 
   _persistState({ immediateCloud = false } = {}) {
@@ -319,32 +500,32 @@ class FishTankGame {
 
     if (!isCloudEnvironment()) {
       this.loginBtn.classList.add('offline-mode');
-      this.loginBtnLabel.textContent = 'Local';
-      this.loginBtn.title = 'Offline local save only. Open via GitHub Pages or localhost for Google Cloud Save.';
+      this.loginBtnLabel.textContent = t('auth.localOnly');
+      this.loginBtn.title = t('auth.localOnlyTitle');
       this.loginBtn.addEventListener('click', () => {
-        this.shop.showToast('Open via GitHub Pages or localhost (start-game.bat) for Google Cloud Save.', true);
+        this.shop.showToast(t('toast.offlineCloudHint'), true);
       });
       return;
     }
 
     this.loginBtn.addEventListener('click', async () => {
       this.loginBtn.disabled = true;
-      this.loginBtnLabel.textContent = 'Signing in...';
+      this.loginBtnLabel.textContent = t('auth.signingIn');
       try {
         await signInWithGoogle();
       } catch (err) {
         if (err.message === 'POPUP_BLOCKED') {
-          this.shop.showToast('Popup blocked! Allow popups to sign in with Google.', true);
+          this.shop.showToast(t('toast.popupBlocked'), true);
         } else if (err.message === 'UNAUTHORIZED_DOMAIN') {
-          this.shop.showToast('This domain is not authorized in Firebase Auth settings.', true);
+          this.shop.showToast(t('toast.unauthorizedDomain'), true);
         } else if (err.message === 'NETWORK_ERROR') {
-          this.shop.showToast('Network error while connecting to Google.', true);
+          this.shop.showToast(t('toast.networkError'), true);
         } else if (err.message !== 'POPUP_CLOSED') {
-          this.shop.showToast('Google sign-in failed. Please try again.', true);
+          this.shop.showToast(t('toast.signInFailed'), true);
         }
       } finally {
         this.loginBtn.disabled = false;
-        this.loginBtnLabel.textContent = 'Sign in';
+        this.loginBtnLabel.textContent = t('auth.signIn');
       }
     });
 
@@ -353,9 +534,9 @@ class FishTankGame {
       saveState(this.state, this.currentUser.uid);
       const ok = await this.cloudSync.flush({ force: true });
       if (ok) {
-        this.shop.showToast('Aquarium progress saved to Google Cloud!');
+        this.shop.showToast(t('toast.cloudSaved'));
       } else {
-        this.shop.showToast('Sync scheduled — retrying shortly.');
+        this.shop.showToast(t('toast.syncScheduled'));
       }
       closeDropdown();
     });
@@ -369,9 +550,9 @@ class FishTankGame {
         }
         closeDropdown();
         await signOutGoogle();
-        this.shop.showToast('Signed out. Switched back to guest tank.');
+        this.shop.showToast(t('toast.signedOut'));
       } catch {
-        this.shop.showToast('Failed to sign out. Please try again.', true);
+        this.shop.showToast(t('toast.signOutFailed'), true);
       } finally {
         this.logoutBtn.disabled = false;
       }
@@ -399,6 +580,7 @@ class FishTankGame {
   }
 
   _renderSyncBadge(status) {
+    this._lastSyncStatus = status || 'synced';
     if (!this.accountSyncDot || !this.accountSyncText) return;
     this.accountSyncDot.className = 'sync-dot';
     this.accountSyncText.className = 'dropdown-sync-text';
@@ -406,18 +588,18 @@ class FishTankGame {
     if (status === 'syncing') {
       this.accountSyncDot.classList.add('syncing');
       this.accountSyncText.classList.add('syncing');
-      this.accountSyncText.textContent = '☁️ Saving to Google Cloud...';
+      this.accountSyncText.textContent = t('auth.saving');
     } else if (status === 'pending') {
       this.accountSyncDot.classList.add('pending');
       this.accountSyncText.classList.add('pending');
-      this.accountSyncText.textContent = '☁️ Sync pending...';
+      this.accountSyncText.textContent = t('auth.pending');
     } else if (status === 'error') {
       this.accountSyncDot.classList.add('error');
       this.accountSyncText.classList.add('error');
-      this.accountSyncText.textContent = '⚠️ Sync failed — click below to retry';
+      this.accountSyncText.textContent = t('auth.syncError');
     } else {
       this.accountSyncDot.classList.add('synced');
-      this.accountSyncText.textContent = '☁️ Synced to Google Cloud';
+      this.accountSyncText.textContent = t('auth.synced');
     }
   }
 
@@ -469,7 +651,7 @@ class FishTankGame {
         saveState(this.state, user.uid);
         clearSavedState(null);
         await this.cloudSync.flush({ force: true });
-        this.shop.showToast(`Signed in as ${user.displayName}! Cloud save created.`);
+        this.shop.showToast(t('toast.signedInCreated', { name: user.displayName }));
         return;
       }
 
@@ -478,7 +660,7 @@ class FishTankGame {
         saveState(this.state, user.uid);
         clearSavedState(null);
         this._renderSyncBadge('synced');
-        this.shop.showToast(`Welcome back, ${user.displayName}! Cloud save loaded.`);
+        this.shop.showToast(t('toast.welcomeBack', { name: user.displayName }));
         return;
       }
 
@@ -494,12 +676,12 @@ class FishTankGame {
         saveState(this.state, user.uid);
         clearSavedState(null);
         this._renderSyncBadge('synced');
-        this.shop.showToast('Loaded your Google Cloud aquarium!');
+        this.shop.showToast(t('toast.loadedCloud'));
       } else {
         saveState(this.state, user.uid);
         clearSavedState(null);
         await this.cloudSync.flush({ force: true });
-        this.shop.showToast('Kept local aquarium and synced to Google Cloud!');
+        this.shop.showToast(t('toast.keptLocal'));
       }
     } catch {
       if (seq !== this._authSeq) return;
@@ -507,21 +689,27 @@ class FishTankGame {
         this._applyState(cachedAccountState);
       }
       this._renderSyncBadge('error');
-      this.shop.showToast('Could not reach Cloud Save. Using local save for now.', true);
+      this.shop.showToast(t('toast.cloudOffline'), true);
     }
   }
 
   _formatSaveSummary(st) {
     const eqTotal = Object.values(st.equipment || {}).reduce((sum, v) => sum + v, 0);
-    return `Balance: $${Math.floor(st.money).toLocaleString()}\nFish: ${st.fish.length}/${MAX_FISH}\nEquipment Upgrades: ${eqTotal}\nTotal Earned: $${Math.floor(st.totalEarned).toLocaleString()}`;
+    return t('conflict.summary', {
+      money: Math.floor(st.money).toLocaleString(),
+      fish: st.fish.length,
+      maxFish: MAX_FISH,
+      eq: eqTotal,
+      earned: Math.floor(st.totalEarned).toLocaleString(),
+    });
   }
 
   _formatTimestamp(ms) {
-    if (!ms) return 'Saved time: unknown';
+    if (!ms) return t('conflict.savedUnknown');
     try {
-      return `Last saved: ${new Date(ms).toLocaleString()}`;
+      return t('conflict.savedTime', { time: new Date(ms).toLocaleString() });
     } catch {
-      return 'Saved time: unknown';
+      return t('conflict.savedUnknown');
     }
   }
 
@@ -555,7 +743,7 @@ class FishTankGame {
     this.ambientLight.intensity = cfg.ambientInt;
     this.keyLight.color.setHex(cfg.keyColor);
     this.keyLight.intensity = cfg.keyInt;
-    document.getElementById('btn-light-mode').textContent = cfg.label;
+    document.getElementById('btn-light-mode').textContent = t(cfg.labelKey);
   }
 
   _getTankClickWorldPoint() {
@@ -664,6 +852,7 @@ class FishTankGame {
   }
 
   _spawnFloatingText(worldPos, text, kind = 'money') {
+    if (!this.prefs.showFloatingText) return;
     const projected = worldPos.clone().project(this.camera);
     if (projected.z > 1) return;
     const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
@@ -681,14 +870,15 @@ class FishTankGame {
   buyFish(speciesId) {
     const sp = FISH_SPECIES[speciesId];
     if (!sp) return;
+    const spName = t(`fish.${sp.id}.name`);
     if (this.state.fish.length >= MAX_FISH) {
       sound.playError();
-      this.shop.showToast('Tank is at maximum capacity (24 fish)!', true);
+      this.shop.showToast(t('toast.tankCap', { max: MAX_FISH }), true);
       return;
     }
     if (this.state.money < sp.cost) {
       sound.playError();
-      this.shop.showToast(`Need $${sp.cost} for ${sp.name}!`, true);
+      this.shop.showToast(t('toast.needMoneyFish', { cost: sp.cost, name: spName }), true);
       return;
     }
 
@@ -706,20 +896,21 @@ class FishTankGame {
     this.items.spawnBurst(entity.position.clone(), sp.bodyColor, 12);
     sound.playPurchase();
     this.shop.render(this.state);
-    this.shop.showToast(`Added ${sp.name} to your tank!`);
+    this.shop.showToast(t('toast.addedFish', { name: spName }));
     this._persistState({ immediateCloud: true });
   }
 
   buyEquipment(eqId) {
     const eq = EQUIPMENT_CATALOG.find((item) => item.id === eqId);
     if (!eq) return;
+    const eqName = t(`eq.${eq.id}.name`);
     const currentTier = this.state.equipment[eqId] || 0;
     if (currentTier >= eq.maxTier) return;
     const cost = eq.costs[currentTier];
 
     if (this.state.money < cost) {
       sound.playError();
-      this.shop.showToast(`Need $${cost} to install ${eq.name}!`, true);
+      this.shop.showToast(t('toast.needMoneyEq', { cost, name: eqName }), true);
       return;
     }
 
@@ -728,20 +919,21 @@ class FishTankGame {
     this.tank.syncEquipment(this.state.equipment);
     sound.playPurchase();
     this.shop.render(this.state);
-    this.shop.showToast(`${eq.name} upgraded to Tier ${currentTier + 1}!`);
+    this.shop.showToast(t('toast.upgradedEq', { name: eqName, tier: currentTier + 1 }));
     this._persistState({ immediateCloud: true });
   }
 
   buyFoodUpgrade(upId) {
     const up = FOOD_UPGRADES.find((item) => item.id === upId);
     if (!up) return;
+    const upName = t(`up.${up.id}.name`);
     const currentTier = this.state.upgrades[upId] || 1;
     if (currentTier >= up.maxTier) return;
     const cost = up.costs[currentTier];
 
     if (this.state.money < cost) {
       sound.playError();
-      this.shop.showToast(`Need $${cost} for ${up.name}!`, true);
+      this.shop.showToast(t('toast.needMoneyUp', { cost, name: upName }), true);
       return;
     }
 
@@ -749,7 +941,7 @@ class FishTankGame {
     this.state.upgrades[upId] = currentTier + 1;
     sound.playPurchase();
     this.shop.render(this.state);
-    this.shop.showToast(`Unlocked ${up.tierNames[currentTier]}!`);
+    this.shop.showToast(t('toast.unlockedUp', { label: t(`up.${up.id}.t${currentTier}`) }));
     this._persistState({ immediateCloud: true });
   }
 
