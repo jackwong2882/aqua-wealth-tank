@@ -8,7 +8,7 @@ export function createDefaultPrefs() {
     lang: detectSystemLang(),
     volume: 0.8,
     bgmEnabled: true,
-    bgmVolume: 0.45,
+    bgmVolume: 0.7,
     graphicsQuality: 'high',
     showFloatingText: true,
     showHints: true,

@@ -21,6 +21,7 @@ import {
 } from './state.js';
 import { sound } from './audio.js';
 import { AquariumTank } from './tank.js';
+import { CozyRoomBackdrop } from './room.js';
 import { FishEntity } from './fish.js';
 import { ItemManager } from './items.js';
 import { ShopUI } from './shop.js';
@@ -77,6 +78,7 @@ class FishTankGame {
     this._authSeq = 0;
     this._localDirty = false;
     this._lastSyncStatus = 'synced';
+    this.inspectMode = false;
     this.selectedFishId = null;
     this._inspectorTimer = 0;
     this.state = loadState(null);
@@ -91,6 +93,7 @@ class FishTankGame {
     this._initScene();
     this._initLighting();
 
+    this.room = new CozyRoomBackdrop(this.scene);
     this.tank = new AquariumTank(this.scene);
     this.tank.syncEquipment(this.state.equipment);
     this._applyGraphicsQuality(this.prefs.graphicsQuality);
@@ -138,8 +141,8 @@ class FishTankGame {
 
   _initScene() {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x05192b);
-    this.scene.fog = new THREE.FogExp2(0x05192b, 0.018);
+    this.scene.background = new THREE.Color(0x0e6394);
+    this.scene.fog = new THREE.FogExp2(0x0e6394, 0.008);
 
     const w = window.innerWidth;
     const h = window.innerHeight;
@@ -159,9 +162,11 @@ class FishTankGame {
     this.controls.dampingFactor = 0.07;
     this.controls.target.set(0, -0.35, 0);
     this.controls.minDistance = 8.5;
-    this.controls.maxDistance = 24;
-    this.controls.minPolarAngle = 0.15;
+    this.controls.maxDistance = 20;
+    this.controls.minPolarAngle = 0.25;
     this.controls.maxPolarAngle = Math.PI * 0.54;
+    this.controls.minAzimuthAngle = -Math.PI * 0.36;
+    this.controls.maxAzimuthAngle = Math.PI * 0.36;
     // Left click is exclusively for feeding fish & collecting money; right-drag orbits camera
     this.controls.mouseButtons = {
       LEFT: null,
@@ -229,21 +234,10 @@ class FishTankGame {
       sound.setTabHidden(document.visibilityState === 'hidden');
     });
 
-    // Camera presets
-    const presets = {
-      'btn-camera-front': [0, 1.2, 15.2],
-      'btn-camera-angle': [9.8, 4.4, 12.6],
-      'btn-camera-top': [0, 14.5, 3.2],
-    };
-    Object.entries(presets).forEach(([btnId, pos]) => {
-      document.getElementById(btnId).addEventListener('click', () => {
-        document.querySelectorAll('#btn-camera-front, #btn-camera-angle, #btn-camera-top')
-          .forEach((b) => b.classList.remove('active'));
-        document.getElementById(btnId).classList.add('active');
-        this.camera.position.set(...pos);
-        this.controls.target.set(0, -0.35, 0);
-        this.controls.update();
-      });
+    // Toggle Fish Info Inspect Mode (prevents accidental fish clicks while feeding)
+    this.btnInspectMode = document.getElementById('btn-inspect-mode');
+    this.btnInspectMode.addEventListener('click', () => {
+      this.setInspectMode(!this.inspectMode);
     });
 
     // Light cycle
@@ -322,6 +316,9 @@ class FishTankGame {
     }
     if (this.tank) {
       this.tank.setGraphicsQuality(this.prefs.graphicsQuality);
+    }
+    if (this.room) {
+      this.room.setGraphicsQuality(this.prefs.graphicsQuality);
     }
   }
 
@@ -564,6 +561,18 @@ class FishTankGame {
         this.sellFish(this.selectedFishId);
       }
     });
+  }
+
+  setInspectMode(enabled) {
+    this.inspectMode = Boolean(enabled);
+    if (this.btnInspectMode) {
+      this.btnInspectMode.classList.toggle('active', this.inspectMode);
+      this.btnInspectMode.setAttribute('aria-pressed', String(this.inspectMode));
+    }
+    this.container.classList.toggle('inspect-mode', this.inspectMode);
+    if (!this.inspectMode) {
+      this.selectFish(null);
+    }
   }
 
   selectFish(fishEntity) {
@@ -1013,6 +1022,9 @@ class FishTankGame {
       this.hemiLight.color.setHex(cfg.hemiSky);
       this.hemiLight.groundColor.setHex(cfg.hemiGround);
     }
+    if (this.room) {
+      this.room.setLightMode(modeKey);
+    }
     document.getElementById('btn-light-mode').textContent = t(cfg.labelKey);
   }
 
@@ -1053,10 +1065,12 @@ class FishTankGame {
           this.collectCoin(coin);
         }
       }
-    } else {
+    } else if (this.inspectMode) {
       const fishHitboxes = this.fishEntities.map((f) => f.hitbox).filter(Boolean);
       const fishHits = this.raycaster.intersectObjects(fishHitboxes, false);
       this.container.classList.toggle('hover-coin', fishHits.length > 0);
+    } else {
+      this.container.classList.remove('hover-coin');
     }
 
     if (this.state.upgrades.coinMagnet >= 3) {
@@ -1080,14 +1094,16 @@ class FishTankGame {
       }
     }
 
-    // 2. Next, check if clicking a fish to inspect & optionally sell
-    const fishHitboxes = this.fishEntities.map((f) => f.hitbox).filter(Boolean);
-    const fishHits = this.raycaster.intersectObjects(fishHitboxes, false);
-    if (fishHits.length > 0) {
-      const fish = fishHits[0].object.userData.fishRef;
-      if (fish) {
-        this.selectFish(fish);
-        return;
+    // 2. Only inspect fish when Fish Info mode is toggled ON
+    if (this.inspectMode) {
+      const fishHitboxes = this.fishEntities.map((f) => f.hitbox).filter(Boolean);
+      const fishHits = this.raycaster.intersectObjects(fishHitboxes, false);
+      if (fishHits.length > 0) {
+        const fish = fishHits[0].object.userData.fishRef;
+        if (fish) {
+          this.selectFish(fish);
+          return;
+        }
       }
     }
 
@@ -1296,7 +1312,8 @@ class FishTankGame {
       });
     }
 
-    // Update tank environment & equipment
+    // Update tank environment & cozy room backdrop
+    this.room?.update(dt, elapsed);
     this.tank.update(dt, elapsed, {
       equipment: this.state.equipment,
       coins: this.items.coins,

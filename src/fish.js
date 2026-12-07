@@ -40,7 +40,6 @@ const SHARED_MATS = {
   hitbox: new THREE.MeshBasicMaterial({ visible: false }),
 };
 
-const _SICK_GREEN = new THREE.Color(0x9ee88d);
 const _HIGHLIGHT_EMISSIVE = new THREE.Color(0x28c7ff);
 const _ZERO_EMISSIVE = new THREE.Color(0x000000);
 
@@ -55,7 +54,7 @@ const _tmpTailLocal = new THREE.Vector3();
 
 /**
  * Represents a single 3D fish with procedural cute/goofy mesh, swimming & schooling AI,
- * bottom resting, size-based agility, sick-green hunger visual, and selection highlight.
+ * bottom resting, size-based agility, natural hunger threshold (< 50%), and selection highlight.
  */
 export class FishEntity {
   constructor(scene, data) {
@@ -67,8 +66,8 @@ export class FishEntity {
     this.xp = data.xp || 0;
     this.ageSec = Math.max(0, Number(data.ageSec) || 0);
 
-    // Hunger: 1.0 = completely full, 0.0 = very hungry
-    this.fullness = 0.55 + Math.random() * 0.25;
+    // Hunger: 1.0 = completely full, 0.0 = very hungry; start around 35%-60%
+    this.fullness = 0.35 + Math.random() * 0.25;
     this.digestionTimers = [];
     this.chompTimer = 0;
     this.wiggleTimer = 0;
@@ -88,10 +87,6 @@ export class FishEntity {
     this.mouthMesh = null;
     this.selectionRing = null;
     this.hitbox = null;
-
-    this.baseBodyColor = new THREE.Color(this.species.bodyColor);
-    this.baseFinColor = new THREE.Color(this.species.finColor);
-    this.baseAccentColor = new THREE.Color(this.species.accentColor);
     this._ownedMaterials = [];
 
     this._buildMesh();
@@ -279,11 +274,11 @@ export class FishEntity {
   }
 
   isHungry() {
-    return this.fullness < 0.82;
+    return this.fullness < 0.5;
   }
 
   isVeryHungry() {
-    return this.fullness < 0.32;
+    return this.fullness < 0.25;
   }
 
   getTailWorldPosition() {
@@ -322,18 +317,6 @@ export class FishEntity {
     const drainRate = 0.022;
     this.fullness = Math.max(0.05, this.fullness - drainRate * dt);
 
-    // Sickly light-green tint when very hungry (< 0.32) — no meat icon!
-    if (this.fullness < 0.32) {
-      const sickFactor = Math.min(1, (0.32 - this.fullness) / 0.24);
-      this.bodyMat.color.copy(this.baseBodyColor).lerp(_SICK_GREEN, sickFactor * 0.72);
-      this.finMat.color.copy(this.baseFinColor).lerp(_SICK_GREEN, sickFactor * 0.5);
-      this.accentMat.color.copy(this.baseAccentColor).lerp(_SICK_GREEN, sickFactor * 0.45);
-    } else {
-      this.bodyMat.color.copy(this.baseBodyColor);
-      this.finMat.color.copy(this.baseFinColor);
-      this.accentMat.color.copy(this.baseAccentColor);
-    }
-
     // Check pending money drops
     for (let i = this.digestionTimers.length - 1; i >= 0; i--) {
       this.digestionTimers[i].remaining -= dt;
@@ -344,9 +327,9 @@ export class FishEntity {
       }
     }
 
-    // Find closest food pellet if hungry
+    // Only chase & eat food when fullness is under 50%
     let targetPellet = null;
-    if (pellets.length > 0 && this.fullness < 0.94) {
+    if (pellets.length > 0 && this.fullness < 0.5) {
       let bestDist = Infinity;
       for (const p of pellets) {
         if (p.eaten) continue;

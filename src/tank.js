@@ -139,7 +139,8 @@ export class AquariumTank {
       new THREE.MeshBasicMaterial({
         map: bgTex,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.24,
+        depthWrite: false,
         side: THREE.DoubleSide,
       })
     );

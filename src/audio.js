@@ -25,7 +25,7 @@ class SoundEngine {
     this.volume = 0.8;
 
     this.bgmEnabled = true;
-    this.bgmVolume = 0.45;
+    this.bgmVolume = 0.7;
     this.tabHidden = false;
     this.unlocked = false;
 
@@ -74,7 +74,7 @@ class SoundEngine {
 
   setBgmVolume(volume) {
     const v = Number(volume);
-    this.bgmVolume = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.45;
+    this.bgmVolume = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0.7;
     if (this._bgmBus && this.ctx) {
       this._bgmBus.gain.setTargetAtTime(this.bgmVolume, this.ctx.currentTime, 0.06);
     }
@@ -109,7 +109,7 @@ class SoundEngine {
       this._bgmBus = ctx.createGain();
       const filter = ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = 1750;
+      filter.frequency.value = 2400;
       this._bgmBus.connect(filter);
       filter.connect(ctx.destination);
     }
@@ -137,21 +137,21 @@ class SoundEngine {
     const step = this._bgmStep % BGM_MELODY.length;
     this._bgmStep++;
 
-    // Gentle kalimba/marimba pluck
+    // Brighter cheerful kalimba/marimba pluck
     const freq = BGM_MELODY[step];
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = step % 2 === 0 ? 'sine' : 'triangle';
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.042, now + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+    gain.gain.linearRampToValueAtTime(0.135, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.46);
     osc.connect(gain);
     gain.connect(this._bgmBus);
     osc.start(now);
-    osc.stop(now + 0.44);
+    osc.stop(now + 0.48);
 
-    // Warm pad chord at the start of every 8-step bar
+    // Warm pad chord + gentle bass root at the start of every 8-step bar
     if (step % 8 === 0) {
       const bar = Math.floor(step / 8) % BGM_CHORDS.length;
       const chord = BGM_CHORDS[bar];
@@ -161,13 +161,25 @@ class SoundEngine {
         pOsc.type = 'sine';
         pOsc.frequency.setValueAtTime(cFreq, now);
         pGain.gain.setValueAtTime(0.0001, now);
-        pGain.gain.linearRampToValueAtTime(0.018, now + 0.45);
+        pGain.gain.linearRampToValueAtTime(0.052, now + 0.42);
         pGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.45);
         pOsc.connect(pGain);
         pGain.connect(this._bgmBus);
         pOsc.start(now);
         pOsc.stop(now + 2.5);
       });
+
+      const bassOsc = ctx.createOscillator();
+      const bassGain = ctx.createGain();
+      bassOsc.type = 'sine';
+      bassOsc.frequency.setValueAtTime(chord[0] * 0.5, now);
+      bassGain.gain.setValueAtTime(0.0001, now);
+      bassGain.gain.linearRampToValueAtTime(0.055, now + 0.08);
+      bassGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.2);
+      bassOsc.connect(bassGain);
+      bassGain.connect(this._bgmBus);
+      bassOsc.start(now);
+      bassOsc.stop(now + 2.25);
     }
   }
 

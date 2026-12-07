@@ -35,6 +35,10 @@ html, body {
   cursor: crosshair;
 }
 
+#canvas-container.inspect-mode {
+  cursor: help;
+}
+
 #canvas-container.hover-coin {
   cursor: pointer;
 }
@@ -988,7 +992,7 @@ html, body {
 
 .inspector-status.healthy { color: var(--emerald); }
 .inspector-status.hungry { color: var(--gold); }
-.inspector-status.sickly { color: #9ee88d; }
+.inspector-status.sickly { color: #ff9b54; }
 
 .inspector-bars {
   display: flex;
@@ -1022,7 +1026,14 @@ html, body {
 }
 
 .progress-fill.fullness.sickly {
-  background: linear-gradient(90deg, #8fd97a, #b8e89e);
+  background: linear-gradient(90deg, #ff7e47, #ffb347);
+}
+
+.inspect-btn.active {
+  background: rgba(56, 226, 255, 0.28);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 226, 255, 0.35);
 }
 
 .progress-fill.xp {
