@@ -81,6 +81,10 @@ class FishTankGame {
     this.inspectMode = false;
     this.selectedFishId = null;
     this._inspectorTimer = 0;
+    this._fpsFrameCount = 0;
+    this._fpsSampleStart = performance.now();
+    this._currentFps = 0;
+    this._currentFrameMs = 0;
     this.state = loadState(null);
     sound.setVolume(this.prefs.volume);
     sound.setBgmEnabled(this.prefs.bgmEnabled);
@@ -136,10 +140,6 @@ class FishTankGame {
 
     this.clock = new THREE.Clock();
     this._saveTimer = 0;
-    this._fpsFrameCount = 0;
-    this._fpsSampleStart = performance.now();
-    this._currentFps = 0;
-    this._currentFrameMs = 0;
     this._animate();
   }
 
@@ -535,7 +535,7 @@ class FishTankGame {
   _renderFpsDisplay() {
     if (!this.settingsFpsPill || !this.settingsFpsValue || !this.settingsFpsMs || !this.settingsFpsStatus) return;
 
-    if (this._currentFps <= 0) {
+    if (!Number.isFinite(this._currentFps) || this._currentFps <= 0 || !Number.isFinite(this._currentFrameMs)) {
       this.settingsFpsPill.className = 'fps-pill';
       this.settingsFpsValue.textContent = '-- FPS';
       this.settingsFpsMs.textContent = '-- ms';
