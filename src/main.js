@@ -236,14 +236,14 @@ class FishTankGame {
 
     // Toggle Fish Info Inspect Mode (prevents accidental fish clicks while feeding)
     this.btnInspectMode = document.getElementById('btn-inspect-mode');
-    this.btnInspectMode.addEventListener('click', () => {
+    this.btnInspectMode?.addEventListener('click', () => {
       this.setInspectMode(!this.inspectMode);
     });
 
     // Light cycle
     const lightBtn = document.getElementById('btn-light-mode');
     const modeOrder = ['daylight', 'sunset', 'abyss'];
-    lightBtn.addEventListener('click', () => {
+    lightBtn?.addEventListener('click', () => {
       const nextIdx = (modeOrder.indexOf(this.state.lightMode) + 1) % modeOrder.length;
       const nextMode = modeOrder[nextIdx];
       this.state.lightMode = nextMode;
@@ -253,17 +253,19 @@ class FishTankGame {
 
     // Sound mute
     const soundBtn = document.getElementById('btn-sound');
-    soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
-    soundBtn.addEventListener('click', () => {
-      this.state.muted = !this.state.muted;
-      sound.setMuted(this.state.muted);
+    if (soundBtn) {
       soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
-      this._renderSettingsUI();
-      this._persistState({ immediateCloud: false });
-    });
+      soundBtn.addEventListener('click', () => {
+        this.state.muted = !this.state.muted;
+        sound.setMuted(this.state.muted);
+        soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
+        this._renderSettingsUI();
+        this._persistState({ immediateCloud: false });
+      });
+    }
 
     // Hint dismiss
-    document.getElementById('btn-dismiss-hint').addEventListener('click', () => {
+    document.getElementById('btn-dismiss-hint')?.addEventListener('click', () => {
       this.prefs.showHints = false;
       savePrefs(this.prefs);
       this._applyHintVisibility();
@@ -271,7 +273,7 @@ class FishTankGame {
     });
 
     // Reset Tank
-    document.getElementById('btn-reset').addEventListener('click', () => {
+    document.getElementById('btn-reset')?.addEventListener('click', () => {
       const msg = this.currentUser ? t('confirm.resetCloud') : t('confirm.resetLocal');
       if (!window.confirm(msg)) return;
 
