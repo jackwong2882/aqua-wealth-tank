@@ -7,8 +7,8 @@
 
 ## 1. 最新狀態總覽
 - **最後更新日期**：2026-12-07
-- **目前主線功能**：v1.2.0 遊戲性與視聽大升級（魚隻資訊卡與賣魚、48 條上限、微綠生病飢餓外觀、寶可夢風格圖鑑＋2D 世界地圖＋成就系統、明亮光柱水體與魚群行為、輕快背景音樂＋設備專屬音效）
-- **目前階段**：已完成本機實作、`npm run build` 打包與驗證；需記得於 Firebase Console 貼上並發布新版 `firestore.rules`（以支援 `fish.size() <= 48`、`ageSec`、`discoveredSpecies`、`achievements`）
+- **目前主線功能**：v1.2.0 遊戲性與視聽大升級（查看魚隻開關與年齡遞增賣魚、48 條上限、飽食度低於 50% 進食、寶可夢風格圖鑑＋2D 世界地圖＋成就系統、居家窗邊 3D 微風窗簾背景＋明亮水體光柱、輕快背景音樂＋設備專屬音效）
+- **目前階段**：已完成本機實作、`npm run build` 打包、驗證及新版 Firestore 安全規則發布，並已推送至 GitHub Pages 上線
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
   - **登入與資料庫**：Firebase Authentication（Google Sign-In，`prompt: 'select_account'` 彈窗揀帳號）+ Cloud Firestore（Hong Kong / `asia-east2`）
@@ -25,7 +25,7 @@
 - [x] **Step C — 啟用 Authentication → Google 登入**：已啟用 Google Sign-in
 - [x] **Step D — 確認授權網域拼寫（Authorized domains）**：`localhost` 及 **`jackwong2882.github.io`** 均已加入
 - [x] **Step E — 建立 Cloud Firestore 資料庫**：已於香港區域建立資料庫
-- [ ] **Step F — 發布 Firestore 安全規則**：需於 Firebase Console → Firestore → Rules 重新貼上並發布新版 `firestore.rules`（已擴充至 48 條魚、`ageSec`、`discoveredSpecies`、`achievements`）
+- [x] **Step F — 發布 Firestore 安全規則**：已於 Firebase Console → Firestore → Rules 貼上並發布新版 `firestore.rules`（已擴充至 48 條魚、`ageSec`、`discoveredSpecies`、`achievements`）
 - [ ] **Step G（建議）— API Key 網域白名單**：於 Google Cloud Credentials 為前端 Web API Key 加入 HTTP Referrer 限制（`localhost` 與 `https://jackwong2882.github.io/*`）
 
 ---
