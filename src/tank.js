@@ -735,6 +735,7 @@ export class AquariumTank {
         speed: tier >= 2 ? 3.4 : 2.35,
         wanderTarget: this._findClearSandPoint(0.55),
         phase: i * 2.1,
+        stuckTimer: 0,
       });
     }
   }
@@ -941,6 +942,8 @@ export class AquariumTank {
         dirX /= dirLen;
         dirZ /= dirLen;
 
+        const prevX = crab.mesh.position.x;
+        const prevZ = crab.mesh.position.z;
         const step = Math.min(dist, crab.speed * dt);
         crab.mesh.position.x += dirX * step;
         crab.mesh.position.z += dirZ * step;
@@ -966,12 +969,28 @@ export class AquariumTank {
         crab.mesh.rotation.y = Math.atan2(dirX, dirZ);
         crab.mesh.position.y = TANK_BOUNDS.sandY + 0.08 + Math.abs(Math.sin(elapsed * 14 + crab.phase)) * 0.035;
 
+        const movedDist = Math.hypot(crab.mesh.position.x - prevX, crab.mesh.position.z - prevZ);
+        if (movedDist < step * 0.25) {
+          crab.stuckTimer += dt;
+          if (crab.stuckTimer > 1.1) {
+            crab.stuckTimer = 0;
+            if (targetCoin && dist < 1.5) {
+              onCollectCoin(targetCoin, true);
+            } else {
+              crab.wanderTarget.copy(this._findClearSandPoint(0.55));
+            }
+          }
+        } else {
+          crab.stuckTimer = 0;
+        }
+
         if (crab.legs) {
           for (const leg of crab.legs) {
             leg.pivot.rotation.y = Math.sin(elapsed * 18 + leg.phase) * 0.28;
           }
         }
       } else if (!targetCoin) {
+        crab.stuckTimer = 0;
         crab.wanderTarget.copy(this._findClearSandPoint(0.55));
       }
 
@@ -980,7 +999,8 @@ export class AquariumTank {
           targetCoin.mesh.position.x - crab.mesh.position.x,
           targetCoin.mesh.position.z - crab.mesh.position.z
         );
-        if (pickupDist < 0.95) {
+        if (pickupDist < 1.05) {
+          crab.stuckTimer = 0;
           onCollectCoin(targetCoin, true);
         }
       }

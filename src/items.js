@@ -3,7 +3,8 @@ import { TANK_BOUNDS } from './state.js';
 
 const SHARED_ITEM_GEOS = {
   pellet: new THREE.SphereGeometry(0.11, 10, 10),
-  coinCylinder: new THREE.CylinderGeometry(0.3, 0.3, 0.085, 22),
+  coinCylinder: new THREE.CylinderGeometry(0.3, 0.3, 0.082, 22),
+  coinFace: new THREE.CircleGeometry(0.285, 22),
   coinHalo: new THREE.PlaneGeometry(0.95, 0.95),
   gemOct: new THREE.OctahedronGeometry(0.34, 0),
   hitbox: new THREE.SphereGeometry(0.58, 8, 8),
@@ -120,22 +121,16 @@ const GEM_DOLLAR_SPRITE_MATS = {
   diamond: new THREE.SpriteMaterial({ map: createGemDollarBadgeTexture('#d4f9ff'), transparent: true, depthTest: false }),
 };
 
-const COIN_MATERIALS = {
-  gold: [
-    new THREE.MeshStandardMaterial({ color: 0xffd245, emissive: 0x6b4500, emissiveIntensity: 0.4, metalness: 0.75, roughness: 0.18 }),
-    new THREE.MeshStandardMaterial({ map: COIN_FACE_TEXTURES.gold, emissiveMap: COIN_FACE_TEXTURES.gold, emissive: 0xffffff, emissiveIntensity: 0.45, metalness: 0.55, roughness: 0.16 }),
-    new THREE.MeshStandardMaterial({ map: COIN_FACE_TEXTURES.gold, emissiveMap: COIN_FACE_TEXTURES.gold, emissive: 0xffffff, emissiveIntensity: 0.45, metalness: 0.55, roughness: 0.16 }),
-  ],
-  silver: [
-    new THREE.MeshStandardMaterial({ color: 0xdfeffa, emissive: 0x2d4e66, emissiveIntensity: 0.38, metalness: 0.78, roughness: 0.16 }),
-    new THREE.MeshStandardMaterial({ map: COIN_FACE_TEXTURES.silver, emissiveMap: COIN_FACE_TEXTURES.silver, emissive: 0xffffff, emissiveIntensity: 0.44, metalness: 0.55, roughness: 0.16 }),
-    new THREE.MeshStandardMaterial({ map: COIN_FACE_TEXTURES.silver, emissiveMap: COIN_FACE_TEXTURES.silver, emissive: 0xffffff, emissiveIntensity: 0.44, metalness: 0.55, roughness: 0.16 }),
-  ],
-  emerald: [
-    new THREE.MeshStandardMaterial({ color: 0x42f09f, emissive: 0x105c38, emissiveIntensity: 0.42, metalness: 0.72, roughness: 0.18 }),
-    new THREE.MeshStandardMaterial({ map: COIN_FACE_TEXTURES.emerald, emissiveMap: COIN_FACE_TEXTURES.emerald, emissive: 0xffffff, emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.16 }),
-    new THREE.MeshStandardMaterial({ map: COIN_FACE_TEXTURES.emerald, emissiveMap: COIN_FACE_TEXTURES.emerald, emissive: 0xffffff, emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.16 }),
-  ],
+const COIN_EDGE_MATERIALS = {
+  gold: new THREE.MeshStandardMaterial({ color: 0xffd245, emissive: 0x6b4500, emissiveIntensity: 0.4, metalness: 0.75, roughness: 0.18 }),
+  silver: new THREE.MeshStandardMaterial({ color: 0xdfeffa, emissive: 0x2d4e66, emissiveIntensity: 0.38, metalness: 0.78, roughness: 0.16 }),
+  emerald: new THREE.MeshStandardMaterial({ color: 0x42f09f, emissive: 0x105c38, emissiveIntensity: 0.42, metalness: 0.72, roughness: 0.18 }),
+};
+
+const COIN_FACE_MATERIALS = {
+  gold: new THREE.MeshStandardMaterial({ map: COIN_FACE_TEXTURES.gold, emissiveMap: COIN_FACE_TEXTURES.gold, emissive: 0xffffff, emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.16 }),
+  silver: new THREE.MeshStandardMaterial({ map: COIN_FACE_TEXTURES.silver, emissiveMap: COIN_FACE_TEXTURES.silver, emissive: 0xffffff, emissiveIntensity: 0.44, metalness: 0.5, roughness: 0.16 }),
+  emerald: new THREE.MeshStandardMaterial({ map: COIN_FACE_TEXTURES.emerald, emissiveMap: COIN_FACE_TEXTURES.emerald, emissive: 0xffffff, emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.16 }),
 };
 
 const GEM_MATERIALS = {
@@ -202,7 +197,7 @@ export class ItemManager {
     return pellet;
   }
 
-  spawnMoneyDrop(pos, value, style = 'gold', lifetimeBonus = 1) {
+  spawnMoneyDrop(pos, value, style = 'gold', lifetimeBonus = 1, initialVel = null) {
     const group = new THREE.Group();
     group.position.copy(pos);
     group.position.x = THREE.MathUtils.clamp(group.position.x, -TANK_BOUNDS.halfW + 0.6, TANK_BOUNDS.halfW - 0.6);
@@ -224,9 +219,20 @@ export class ItemManager {
       group.add(badge);
     } else {
       const matKey = style === 'silver' ? 'silver' : style === 'emerald' ? 'emerald' : 'gold';
-      const coinMesh = new THREE.Mesh(SHARED_ITEM_GEOS.coinCylinder, COIN_MATERIALS[matKey]);
+      const coinMesh = new THREE.Mesh(SHARED_ITEM_GEOS.coinCylinder, COIN_EDGE_MATERIALS[matKey]);
       coinMesh.rotation.x = Math.PI / 2;
       group.add(coinMesh);
+
+      // Upright "$" faces on both front and back (non-rotated UV orientation)
+      const faceMat = COIN_FACE_MATERIALS[matKey];
+      const frontFace = new THREE.Mesh(SHARED_ITEM_GEOS.coinFace, faceMat);
+      frontFace.position.z = 0.043;
+      group.add(frontFace);
+
+      const backFace = new THREE.Mesh(SHARED_ITEM_GEOS.coinFace, faceMat);
+      backFace.position.z = -0.043;
+      backFace.rotation.y = Math.PI;
+      group.add(backFace);
 
       const haloKey = matKey === 'silver' ? 'silver' : matKey === 'emerald' ? 'gem' : 'gold';
       const halo = new THREE.Sprite(HALO_SPRITE_MATS[haloKey]);
@@ -244,9 +250,9 @@ export class ItemManager {
       hitbox,
       value: Math.max(1, Math.round(value)),
       isGem,
-      vy: 0.45,
-      vx: (Math.random() - 0.5) * 0.45,
-      vz: (Math.random() - 0.5) * 0.45,
+      vy: initialVel?.vy ?? 0.45,
+      vx: initialVel?.vx ?? (Math.random() - 0.5) * 0.45,
+      vz: initialVel?.vz ?? (Math.random() - 0.5) * 0.45,
       rotSpeed: 2.0 + Math.random() * 1.1,
       life: 15 * lifetimeBonus,
       maxLife: 15 * lifetimeBonus,
@@ -288,7 +294,7 @@ export class ItemManager {
     this.scene.remove(coin.mesh);
   }
 
-  update(dt, elapsed) {
+  update(dt, elapsed, floorObstacles = []) {
     // 1. Update food pellets
     for (let i = this.pellets.length - 1; i >= 0; i--) {
       const p = this.pellets[i];
@@ -311,6 +317,8 @@ export class ItemManager {
     }
 
     // 2. Update money drops
+    const maxCoinX = TANK_BOUNDS.halfW - 0.55;
+    const maxCoinZ = TANK_BOUNDS.halfD - 0.55;
     for (let i = this.coins.length - 1; i >= 0; i--) {
       const c = this.coins[i];
       if (c.collected) {
@@ -338,6 +346,25 @@ export class ItemManager {
       } else {
         c.mesh.position.y = floorY + Math.sin(elapsed * 3 + i) * 0.04;
       }
+
+      // Slide coins out of floor obstacles (Treasure Chest, Air Stone, Corals) so crabs never get blocked
+      if (floorObstacles.length > 0 && c.mesh.position.y < TANK_BOUNDS.sandY + 1.1) {
+        for (const obs of floorObstacles) {
+          const ox = c.mesh.position.x - obs.x;
+          const oz = c.mesh.position.z - obs.z;
+          const oDist = Math.hypot(ox, oz);
+          const minDist = obs.r + 0.36;
+          if (oDist < minDist) {
+            const nx = oDist > 0.0001 ? ox / oDist : 0;
+            const nz = oDist > 0.0001 ? oz / oDist : 1;
+            c.mesh.position.x = obs.x + nx * minDist;
+            c.mesh.position.z = obs.z + nz * minDist;
+          }
+        }
+      }
+
+      c.mesh.position.x = THREE.MathUtils.clamp(c.mesh.position.x, -maxCoinX, maxCoinX);
+      c.mesh.position.z = THREE.MathUtils.clamp(c.mesh.position.z, -maxCoinZ, maxCoinZ);
 
       // Blink warning when almost expired
       if (c.life < 3.2) {

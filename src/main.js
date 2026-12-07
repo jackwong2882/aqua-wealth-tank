@@ -1324,11 +1324,17 @@ class FishTankGame {
         const count = tier >= 2 ? 3 : 2;
         for (let i = 0; i < count; i++) {
           const val = (6 + tier * 5) * reefMult;
+          // Eject bonus coins radially outward onto clear open sandbed in front/sides of chest
+          const angle = Math.PI * 0.2 + (i - (count - 1) / 2) * 0.65 + (Math.random() - 0.5) * 0.25;
+          const outX = Math.sin(angle);
+          const outZ = Math.cos(angle);
+          const spawnPos = pos.clone().add(new THREE.Vector3(outX * 1.15, 0.35, outZ * 1.15));
           this.items.spawnMoneyDrop(
-            pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.2, (Math.random() - 0.5) * 0.5)),
+            spawnPos,
             val,
             tier >= 2 && i === 0 ? 'gem' : 'gold',
-            coinLifetimeMult
+            coinLifetimeMult,
+            { vx: outX * 1.65, vy: 1.75, vz: outZ * 1.65 }
           );
         }
         this.items.spawnBurst(pos, 0xffd147, 14);
@@ -1340,7 +1346,7 @@ class FishTankGame {
     });
 
     // Update pellets, money drops, and particles
-    this.items.update(dt, elapsed);
+    this.items.update(dt, elapsed, this.tank.floorObstacles);
 
     // Throttled Fish Inspector refresh (4 Hz)
     if (this.selectedFishId) {
