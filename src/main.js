@@ -683,9 +683,13 @@ class FishTankGame {
 
   _checkAchievements({ fed = false, soldFish = false } = {}) {
     const unlocked = new Set(this.state.achievements || []);
-    const eqValues = Object.values(this.state.equipment || {});
-    const eqTotalTiers = eqValues.reduce((sum, v) => sum + v, 0);
-    const hasAllEq = eqValues.length >= EQUIPMENT_CATALOG.length && eqValues.every((v) => v >= 1);
+    const eqTotalTiers = EQUIPMENT_CATALOG.reduce(
+      (sum, eq) => sum + (this.state.equipment?.[eq.id] || 0),
+      0
+    );
+    const hasAllEq = EQUIPMENT_CATALOG.every(
+      (eq) => (this.state.equipment?.[eq.id] || 0) >= 1
+    );
     const discoveredCount = new Set(this.state.discoveredSpecies || []).size;
     const hasLevel5 = this.state.fish.some((f) => f.level >= 5);
 
@@ -1063,9 +1067,6 @@ class FishTankGame {
       if (coin && !coin.collected) {
         coin.hovered = true;
         this.container.classList.add('hover-coin');
-        if (this.state.upgrades.coinMagnet >= 2) {
-          this.collectCoin(coin);
-        }
       }
     } else if (this.inspectMode) {
       const fishHitboxes = this.fishEntities.map((f) => f.hitbox).filter(Boolean);
@@ -1075,11 +1076,7 @@ class FishTankGame {
       this.container.classList.remove('hover-coin');
     }
 
-    if (this.state.upgrades.coinMagnet >= 3) {
-      this.magnetTargetWorld = this._getTankClickWorldPoint();
-    } else {
-      this.magnetTargetWorld = null;
-    }
+    this.magnetTargetWorld = null;
   }
 
   _handlePrimaryClick() {
@@ -1326,7 +1323,7 @@ class FishTankGame {
       onSpawnChestBonus: (pos, tier) => {
         const count = tier >= 2 ? 3 : 2;
         for (let i = 0; i < count; i++) {
-          const val = (25 + tier * 20) * reefMult;
+          const val = (6 + tier * 5) * reefMult;
           this.items.spawnMoneyDrop(
             pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, 0.2, (Math.random() - 0.5) * 0.5)),
             val,
@@ -1337,17 +1334,13 @@ class FishTankGame {
         this.items.spawnBurst(pos, 0xffd147, 14);
         sound.playChestOpen();
       },
-      onAutoFeed: (pos, count) => {
-        sound.playAutoFeeder();
-        this.dropFoodAt(pos, count, { silent: true });
-      },
       onCollectCoin: (coin, fromCrab = false) => {
         this.collectCoin(coin, { fromCrab });
       },
     });
 
     // Update pellets, money drops, and particles
-    this.items.update(dt, elapsed, this.magnetTargetWorld, this.state.upgrades.coinMagnet);
+    this.items.update(dt, elapsed);
 
     // Throttled Fish Inspector refresh (4 Hz)
     if (this.selectedFishId) {

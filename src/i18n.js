@@ -118,17 +118,17 @@ const MESSAGES = {
 
     // Fish Species
     'fish.guppy.name': 'Golden Guppy',
-    'fish.guppy.desc': 'Cheerful starter swimmer. Eats eagerly and drops Gold Coins ($14 base).',
+    'fish.guppy.desc': 'Cheerful starter swimmer. Eats eagerly and drops Gold Coins ($3 base).',
     'fish.tetra.name': 'Neon Tetra',
-    'fish.tetra.desc': 'Fast glowing reef swimmer. Drops Radiant Silver Coins ($26 base).',
+    'fish.tetra.desc': 'Fast glowing reef swimmer. Drops Radiant Silver Coins ($5 base).',
     'fish.clownfish.name': 'Reef Clownfish',
-    'fish.clownfish.desc': 'Bold striped favorite. Produces hefty Gold Coins ($46 base).',
+    'fish.clownfish.desc': 'Bold striped favorite. Produces hefty Gold Coins ($9 base).',
     'fish.angelfish.name': 'Royal Angelfish',
-    'fish.angelfish.desc': 'Graceful tall fins. Digests gourmet pellets into Emerald Coins ($78 base).',
+    'fish.angelfish.desc': 'Graceful tall fins. Digests gourmet pellets into Emerald Coins ($16 base).',
     'fish.discus.name': 'Sapphire Discus',
-    'fish.discus.desc': 'Luminous jewel fish. Drops shimmering Aqua Gems ($135 base).',
+    'fish.discus.desc': 'Luminous jewel fish. Drops shimmering Aqua Gems ($27 base).',
     'fish.arowana.name': 'Golden Arowana',
-    'fish.arowana.desc': 'Legendary dragon fish. Drops Star Diamonds ($250 base)!',
+    'fish.arowana.desc': 'Legendary dragon fish. Drops Star Diamonds ($50 base)!',
 
     // Equipment
     'eq.airStone.name': 'Bubble Filter & Air Stone',
@@ -379,17 +379,17 @@ const MESSAGES = {
 
     // Fish Species
     'fish.guppy.name': '黃金孔雀魚',
-    'fish.guppy.desc': '活潑入門魚，食慾旺盛並會掉落金幣（基礎 $14）。',
+    'fish.guppy.desc': '活潑入門魚，食慾旺盛並會掉落金幣（基礎 $3）。',
     'fish.tetra.name': '霓虹燈魚',
-    'fish.tetra.desc': '游速極快嘅發光珊瑚魚，掉落閃耀銀幣（基礎 $26）。',
+    'fish.tetra.desc': '游速極快嘅發光珊瑚魚，掉落閃耀銀幣（基礎 $5）。',
     'fish.clownfish.name': '珊瑚小丑魚',
-    'fish.clownfish.desc': '人氣條紋海魚，消化後產出高價值金幣（基礎 $46）。',
+    'fish.clownfish.desc': '人氣條紋海魚，消化後產出高價值金幣（基礎 $9）。',
     'fish.angelfish.name': '皇家神仙魚',
-    'fish.angelfish.desc': '優雅高鰭造型，消化高級魚糧產出翡翠幣（基礎 $78）。',
+    'fish.angelfish.desc': '優雅高鰭造型，消化高級魚糧產出翡翠幣（基礎 $16）。',
     'fish.discus.name': '藍寶石七彩神仙',
-    'fish.discus.desc': '散發寶石光澤嘅名貴魚種，掉落海藍寶石（基礎 $135）。',
+    'fish.discus.desc': '散發寶石光澤嘅名貴魚種，掉落海藍寶石（基礎 $27）。',
     'fish.arowana.name': '黃金龍魚',
-    'fish.arowana.desc': '傳說級鎮缸神魚，會掉落星鑽寶石（基礎 $250）！',
+    'fish.arowana.desc': '傳說級鎮缸神魚，會掉落星鑽寶石（基礎 $50）！',
 
     // Equipment
     'eq.airStone.name': '氣泡過濾器及氣泡石',
@@ -537,7 +537,7 @@ const MESSAGES = {
     'ach.equip_5.name': '設備發燒友',
     'ach.equip_5.desc': '魚缸內累計升級設備達 5 階。',
     'ach.equip_all.name': '夢幻水族箱',
-    'ach.equip_all.desc': '集齊所有 7 種魚缸設備（每種最少第 1 階）。',
+    'ach.equip_all.desc': '集齊所有 6 種魚缸設備（每種最少第 1 階）。',
   },
 };
 

@@ -14,13 +14,11 @@ export class AquariumTank {
     this.bubbles = [];
     this.kelpBlades = [];
     this.crabs = [];
+    this.floorObstacles = [];
     this.chest = null;
     this.chestTimer = 3.5;
     this.chestOpenProgress = 0;
     this.chestOpening = false;
-    this.autoFeederGroup = null;
-    this.autoFeederTimer = 2.0;
-    this.autoFeederArm = null;
     this.waterSurface = null;
     this.causticPlane = null;
     this.sunbeams = [];
@@ -44,7 +42,6 @@ export class AquariumTank {
       ledLamp: new THREE.Group(),
       treasureChest: new THREE.Group(),
       collectorCrab: new THREE.Group(),
-      autoFeeder: new THREE.Group(),
       heater: new THREE.Group(),
     };
 
@@ -390,14 +387,12 @@ export class AquariumTank {
     this._clearGroup(this.equipmentGroups.ledLamp);
     this._clearGroup(this.equipmentGroups.treasureChest);
     this._clearGroup(this.equipmentGroups.collectorCrab);
-    this._clearGroup(this.equipmentGroups.autoFeeder);
     this._clearGroup(this.equipmentGroups.heater);
 
     this.kelpBlades = [];
     this.crabs = [];
+    this.floorObstacles = [];
     this.chest = null;
-    this.autoFeederGroup = null;
-    this.autoFeederArm = null;
     this.ledBar = null;
     this.ledStripMat = null;
     this.heaterGlowMat = null;
@@ -406,9 +401,8 @@ export class AquariumTank {
     if (equipment.reefDecor > 0) this._buildReefDecor(equipment.reefDecor);
     if (equipment.ledLamp > 0) this._buildLedLamp(equipment.ledLamp);
     if (equipment.treasureChest > 0) this._buildTreasureChest(equipment.treasureChest);
-    if (equipment.collectorCrab > 0) this._buildCollectorCrabs(equipment.collectorCrab);
-    if (equipment.autoFeeder > 0) this._buildAutoFeeder(equipment.autoFeeder);
     if (equipment.heater > 0) this._buildHeater(equipment.heater);
+    if (equipment.collectorCrab > 0) this._buildCollectorCrabs(equipment.collectorCrab);
   }
 
   _clearGroup(group) {
@@ -434,6 +428,7 @@ export class AquariumTank {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 0.35, 16), towerMat);
     base.position.set(baseX, sandY + 0.18, baseZ);
     g.add(base);
+    this.floorObstacles.push({ x: baseX, z: baseZ, r: 0.72 });
 
     const sponge = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.9 + tier * 0.25, 16), stoneMat);
     sponge.position.set(baseX, sandY + 0.75, baseZ);
@@ -450,11 +445,13 @@ export class AquariumTank {
       const stone2 = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 0.22, 16), stoneMat);
       stone2.position.set(baseX + 0.95, sandY + 0.15, baseZ + 0.4);
       g.add(stone2);
+      this.floorObstacles.push({ x: baseX + 0.95, z: baseZ + 0.4, r: 0.58 });
     }
     if (tier >= 3) {
       const stone3 = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.22, 16), stoneMat);
       stone3.position.set(halfW - 1.3, sandY + 0.15, -halfD + 1.1);
       g.add(stone3);
+      this.floorObstacles.push({ x: halfW - 1.3, z: -halfD + 1.1, r: 0.62 });
     }
   }
 
@@ -492,6 +489,7 @@ export class AquariumTank {
         this.kelpBlades.push({ mesh: blade, phase: idx * 0.9 + s * 0.45, seg: s });
       }
       g.add(kelpRoot);
+      this.floorObstacles.push({ x, z, r: 0.42 });
     });
 
     // Coral mounds & branches
@@ -529,6 +527,7 @@ export class AquariumTank {
       }
       coral.scale.setScalar(cfg.scale);
       g.add(coral);
+      this.floorObstacles.push({ x: cfg.x, z: cfg.z, r: 0.68 * cfg.scale });
     });
   }
 
@@ -619,10 +618,32 @@ export class AquariumTank {
     lidPivot.add(lock);
 
     chestGroup.add(lidPivot);
-    chestGroup.scale.setScalar(tier >= 2 ? 1.18 : 1.0);
+    const chestScale = tier >= 2 ? 1.18 : 1.0;
+    chestGroup.scale.setScalar(chestScale);
     g.add(chestGroup);
 
     this.chest = { group: chestGroup, lidPivot, tier };
+    this.floorObstacles.push({ x: 3.2, z: -0.4, r: 0.96 * chestScale });
+  }
+
+  _isSandPointBlocked(x, z, radius = 0.52) {
+    for (const obs of this.floorObstacles) {
+      if (Math.hypot(x - obs.x, z - obs.z) < obs.r + radius) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _findClearSandPoint(radius = 0.52) {
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const x = (Math.random() - 0.5) * (TANK_BOUNDS.width - 2.2);
+      const z = (Math.random() - 0.5) * (TANK_BOUNDS.depth - 2.2);
+      if (!this._isSandPointBlocked(x, z, radius)) {
+        return new THREE.Vector3(x, TANK_BOUNDS.sandY + 0.08, z);
+      }
+    }
+    return new THREE.Vector3(0, TANK_BOUNDS.sandY + 0.08, 1.8);
   }
 
   _buildCollectorCrabs(tier) {
@@ -635,86 +656,87 @@ export class AquariumTank {
       const shellColor = i === 0 ? 0xff4f3b : 0x3b9eff;
       const bodyMat = new THREE.MeshStandardMaterial({
         color: shellColor,
-        roughness: 0.4,
-        metalness: 0.2,
+        roughness: 0.35,
+        metalness: 0.25,
+      });
+      const trimMat = new THREE.MeshStandardMaterial({
+        color: 0xffd15c,
+        roughness: 0.3,
+        metalness: 0.55,
       });
       const clawMat = new THREE.MeshStandardMaterial({
         color: 0xffaa44,
         roughness: 0.35,
       });
+      const legMat = new THREE.MeshStandardMaterial({
+        color: 0xd9483b,
+        roughness: 0.45,
+      });
 
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 10), bodyMat);
       body.scale.set(1.25, 0.65, 1.0);
-      body.position.y = 0.22;
+      body.position.y = 0.24;
       crab.add(body);
 
-      // Eyes
+      const shellRidge = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.035, 8, 16), trimMat);
+      shellRidge.rotation.x = Math.PI / 2;
+      shellRidge.position.y = 0.27;
+      crab.add(shellRidge);
+
+      // Eyes on short stalks
       [-0.14, 0.14].forEach((ex) => {
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 8), legMat);
+        stalk.position.set(ex, 0.38, 0.2);
+        crab.add(stalk);
         const eye = new THREE.Mesh(
-          new THREE.SphereGeometry(0.06, 8, 8),
+          new THREE.SphereGeometry(0.062, 8, 8),
           new THREE.MeshBasicMaterial({ color: 0xffffff })
         );
-        eye.position.set(ex, 0.42, 0.22);
+        eye.position.set(ex, 0.46, 0.22);
         crab.add(eye);
         const pupil = new THREE.Mesh(
-          new THREE.SphereGeometry(0.032, 6, 6),
+          new THREE.SphereGeometry(0.034, 6, 6),
           new THREE.MeshBasicMaterial({ color: 0x111111 })
         );
-        pupil.position.set(ex, 0.43, 0.27);
+        pupil.position.set(ex, 0.47, 0.27);
         crab.add(pupil);
       });
 
-      // Claws
+      // Articulated raised claws
       [-0.38, 0.38].forEach((cx) => {
-        const claw = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), clawMat);
-        claw.scale.set(1.2, 0.8, 1.4);
-        claw.position.set(cx, 0.24, 0.28);
+        const claw = new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 8), clawMat);
+        claw.scale.set(1.15, 0.85, 1.45);
+        claw.position.set(cx, 0.28, 0.3);
         crab.add(claw);
       });
 
-      crab.position.set(i === 0 ? -1.5 : 1.5, sandY + 0.08, 1.0 - i * 1.4);
+      // 6 Articulated scuttling legs (3 left, 3 right)
+      const legs = [];
+      [-1, 1].forEach((side) => {
+        [-0.14, 0.0, 0.14].forEach((lz, legIdx) => {
+          const legPivot = new THREE.Group();
+          legPivot.position.set(side * 0.32, 0.18, lz);
+          const legSeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.05, 0.05), legMat);
+          legSeg.position.set(side * 0.11, -0.06, 0);
+          legSeg.rotation.z = side * -0.45;
+          legPivot.add(legSeg);
+          crab.add(legPivot);
+          legs.push({ pivot: legPivot, side, phase: legIdx * 1.4 + (side > 0 ? 0.7 : 0) });
+        });
+      });
+
+      const startPos = this._findClearSandPoint(0.55);
+      crab.position.set(startPos.x, sandY + 0.08, startPos.z);
       g.add(crab);
       this.crabs.push({
         mesh: crab,
+        legs,
+        radius: 0.48,
         speed: tier >= 2 ? 3.4 : 2.35,
-        wanderTarget: new THREE.Vector3(0, sandY + 0.08, 0),
+        wanderTarget: this._findClearSandPoint(0.55),
         phase: i * 2.1,
       });
     }
-  }
-
-  _buildAutoFeeder(tier) {
-    const g = this.equipmentGroups.autoFeeder;
-    const { halfW, height } = TANK_BOUNDS;
-
-    const unit = new THREE.Group();
-    unit.position.set(halfW - 0.65, height / 2 + 0.15, 0.6);
-
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.7, 0.48, 0.65),
-      new THREE.MeshStandardMaterial({ color: 0x2b3e52, metalness: 0.65, roughness: 0.3 })
-    );
-    unit.add(body);
-
-    const hopper = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.18, 0.42, 14),
-      new THREE.MeshStandardMaterial({ color: 0x38e2ff, transparent: true, opacity: 0.6 })
-    );
-    hopper.position.set(0.05, 0.4, 0);
-    unit.add(hopper);
-
-    const arm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.1, 0.65, 10),
-      new THREE.MeshStandardMaterial({ color: 0xffb838, metalness: 0.5 })
-    );
-    arm.rotation.z = Math.PI / 3;
-    arm.position.set(-0.45, -0.05, 0);
-    unit.add(arm);
-
-    g.add(unit);
-    this.autoFeederGroup = unit;
-    this.autoFeederArm = arm;
-    this.autoFeederTier = tier;
   }
 
   _buildHeater(tier) {
@@ -732,6 +754,7 @@ export class AquariumTank {
     );
     tube.position.set(halfW - 0.65, sandY + 1.65, -halfD + 0.45);
     g.add(tube);
+    this.floorObstacles.push({ x: tube.position.x, z: tube.position.z, r: 0.45 });
 
     this.heaterGlowMat = new THREE.MeshBasicMaterial({
       color: tier >= 2 ? 0xff7730 : 0xff5a20,
@@ -753,9 +776,9 @@ export class AquariumTank {
 
   /**
    * Per-frame animation for water waves, bubbles, swaying kelp, treasure chest,
-   * collector crabs, and auto-feeder arm.
+   * and obstacle-avoiding collector crabs.
    */
-  update(dt, elapsed, { equipment, coins, hungryCount, onSpawnChestBonus, onAutoFeed, onCollectCoin, onAirBubbleSound }) {
+  update(dt, elapsed, { equipment, coins, onSpawnChestBonus, onCollectCoin, onAirBubbleSound }) {
     // 1. Water surface wave (throttled in Low graphics mode)
     if (this.waterSurface) {
       this._waterFrameCounter++;
@@ -854,13 +877,15 @@ export class AquariumTank {
       }
     }
 
-    // 7. Collector crabs scuttling toward fallen coins
+    // 7. Collector crabs scuttling smoothly around obstacles toward fallen coins
+    const maxCrabX = TANK_BOUNDS.halfW - 0.72;
+    const maxCrabZ = TANK_BOUNDS.halfD - 0.72;
+
     for (const crab of this.crabs) {
       let targetCoin = null;
       let bestDist = Infinity;
       for (const coin of coins) {
         if (coin.collected) continue;
-        // Prefer coins near or on the sandbed
         if (coin.mesh.position.y < TANK_BOUNDS.sandY + 1.8) {
           const d = crab.mesh.position.distanceTo(coin.mesh.position);
           if (d < bestDist) {
@@ -871,47 +896,93 @@ export class AquariumTank {
       }
 
       const targetPos = targetCoin ? targetCoin.mesh.position : crab.wanderTarget;
-      const dx = targetPos.x - crab.mesh.position.x;
-      const dz = targetPos.z - crab.mesh.position.z;
-      const dist = Math.hypot(dx, dz);
+      const toDx = targetPos.x - crab.mesh.position.x;
+      const toDz = targetPos.z - crab.mesh.position.z;
+      const dist = Math.hypot(toDx, toDz);
 
-      if (dist > 0.25) {
-        const step = Math.min(dist, crab.speed * dt);
-        crab.mesh.position.x += (dx / dist) * step;
-        crab.mesh.position.z += (dz / dist) * step;
-        crab.mesh.rotation.y = Math.atan2(dx, dz);
-        crab.mesh.position.y = TANK_BOUNDS.sandY + 0.08 + Math.abs(Math.sin(elapsed * 14 + crab.phase)) * 0.04;
-      } else if (!targetCoin) {
-        crab.wanderTarget.set(
-          (Math.random() - 0.5) * (TANK_BOUNDS.width - 2.2),
-          TANK_BOUNDS.sandY + 0.08,
-          (Math.random() - 0.5) * (TANK_BOUNDS.depth - 2.2)
-        );
-      }
+      if (dist > 0.26) {
+        let dirX = toDx / dist;
+        let dirZ = toDz / dist;
 
-      if (targetCoin && dist < 0.72) {
-        onCollectCoin(targetCoin, true);
-      }
-    }
-
-    // 8. Auto-feeder arm
-    if (this.autoFeederGroup && equipment.autoFeeder > 0) {
-      this.autoFeederTimer -= dt;
-      if (this.autoFeederTimer <= 0) {
-        if (hungryCount > 0) {
-          onAutoFeed(
-            new THREE.Vector3(
-              TANK_BOUNDS.halfW - 1.35 + (Math.random() - 0.5) * 0.8,
-              TANK_BOUNDS.waterTopY - 0.15,
-              0.6 + (Math.random() - 0.5) * 0.8
-            ),
-            equipment.autoFeeder >= 2 ? 2 : 1
-          );
+        // Smooth tangential + repulsive avoidance around floor obstacles
+        for (const obs of this.floorObstacles) {
+          const ox = crab.mesh.position.x - obs.x;
+          const oz = crab.mesh.position.z - obs.z;
+          const oDist = Math.hypot(ox, oz);
+          const safeDist = obs.r + crab.radius + 0.55;
+          if (oDist < safeDist && oDist > 0.0001) {
+            const nx = ox / oDist;
+            const nz = oz / oDist;
+            const strength = (safeDist - oDist) / safeDist;
+            // Choose tangent direction aligned with goal so crab curves smoothly around props
+            const tx1 = -nz;
+            const tz1 = nx;
+            const side = tx1 * dirX + tz1 * dirZ >= 0 ? 1 : -1;
+            dirX += (nx * 1.4 + tx1 * side * 1.35) * strength;
+            dirZ += (nz * 1.4 + tz1 * side * 1.35) * strength;
+          }
         }
-        this.autoFeederTimer = equipment.autoFeeder >= 2 ? 4.2 : 7.0;
+
+        // Also avoid colliding with sibling crab (Tier 2)
+        for (const other of this.crabs) {
+          if (other === crab) continue;
+          const ox = crab.mesh.position.x - other.mesh.position.x;
+          const oz = crab.mesh.position.z - other.mesh.position.z;
+          const oDist = Math.hypot(ox, oz);
+          const minSep = crab.radius + other.radius + 0.2;
+          if (oDist < minSep && oDist > 0.0001) {
+            const strength = (minSep - oDist) / minSep;
+            dirX += (ox / oDist) * strength * 1.6;
+            dirZ += (oz / oDist) * strength * 1.6;
+          }
+        }
+
+        const dirLen = Math.hypot(dirX, dirZ) || 1;
+        dirX /= dirLen;
+        dirZ /= dirLen;
+
+        const step = Math.min(dist, crab.speed * dt);
+        crab.mesh.position.x += dirX * step;
+        crab.mesh.position.z += dirZ * step;
+
+        // Hard circle-separation projection (2 passes) guarantees zero clipping
+        for (let pass = 0; pass < 2; pass++) {
+          for (const obs of this.floorObstacles) {
+            const ox = crab.mesh.position.x - obs.x;
+            const oz = crab.mesh.position.z - obs.z;
+            const oDist = Math.hypot(ox, oz);
+            const minR = obs.r + crab.radius;
+            if (oDist < minR) {
+              const nx = oDist > 0.0001 ? ox / oDist : 0;
+              const nz = oDist > 0.0001 ? oz / oDist : 1;
+              crab.mesh.position.x = obs.x + nx * minR;
+              crab.mesh.position.z = obs.z + nz * minR;
+            }
+          }
+        }
+
+        crab.mesh.position.x = THREE.MathUtils.clamp(crab.mesh.position.x, -maxCrabX, maxCrabX);
+        crab.mesh.position.z = THREE.MathUtils.clamp(crab.mesh.position.z, -maxCrabZ, maxCrabZ);
+        crab.mesh.rotation.y = Math.atan2(dirX, dirZ);
+        crab.mesh.position.y = TANK_BOUNDS.sandY + 0.08 + Math.abs(Math.sin(elapsed * 14 + crab.phase)) * 0.035;
+
+        if (crab.legs) {
+          for (const leg of crab.legs) {
+            leg.pivot.rotation.y = Math.sin(elapsed * 18 + leg.phase) * 0.28;
+          }
+        }
+      } else if (!targetCoin) {
+        crab.wanderTarget.copy(this._findClearSandPoint(0.55));
       }
-      if (this.autoFeederArm) {
-        this.autoFeederArm.rotation.z = Math.PI / 3 + Math.sin(elapsed * 2.5) * 0.08;
+
+      if (targetCoin) {
+        const pickupDist = Math.hypot(
+          targetCoin.mesh.position.x - crab.mesh.position.x,
+          targetCoin.mesh.position.z - crab.mesh.position.z
+        );
+        if (pickupDist < 0.95) {
+          onCollectCoin(targetCoin, true);
+        }
       }
     }
   }

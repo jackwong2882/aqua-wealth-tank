@@ -18,7 +18,7 @@ export const FISH_SPECIES = {
     name: 'Golden Guppy',
     emoji: '🐠',
     cost: 35,
-    baseCoin: 14,
+    baseCoin: 3,
     speed: 2.35,
     scale: 0.72,
     sizeClass: 'small',
@@ -33,7 +33,7 @@ export const FISH_SPECIES = {
       { x: 108, y: 105, r: 13 }, // Northern South America / Trinidad
       { x: 96, y: 92, r: 9 },   // Caribbean
     ],
-    desc: 'Cheerful starter swimmer. Eats eagerly and drops Gold Coins ($14 base).',
+    desc: 'Cheerful starter swimmer. Eats eagerly and drops Gold Coins ($3 base).',
   },
   tetra: {
     id: 'tetra',
@@ -41,7 +41,7 @@ export const FISH_SPECIES = {
     name: 'Neon Tetra',
     emoji: '🐟',
     cost: 80,
-    baseCoin: 26,
+    baseCoin: 5,
     speed: 3.1,
     scale: 0.62,
     sizeClass: 'small',
@@ -55,7 +55,7 @@ export const FISH_SPECIES = {
     habitatCoords: [
       { x: 103, y: 118, r: 15 }, // Amazon Basin
     ],
-    desc: 'Fast glowing reef swimmer. Drops Radiant Silver Coins ($26 base).',
+    desc: 'Fast glowing reef swimmer. Drops Radiant Silver Coins ($5 base).',
   },
   clownfish: {
     id: 'clownfish',
@@ -63,7 +63,7 @@ export const FISH_SPECIES = {
     name: 'Reef Clownfish',
     emoji: '🐡',
     cost: 150,
-    baseCoin: 46,
+    baseCoin: 9,
     speed: 2.5,
     scale: 0.88,
     sizeClass: 'medium',
@@ -78,7 +78,7 @@ export const FISH_SPECIES = {
       { x: 292, y: 112, r: 14 }, // Coral Triangle / Indonesia
       { x: 316, y: 132, r: 12 }, // Great Barrier Reef
     ],
-    desc: 'Bold striped favorite. Produces hefty Gold Coins ($46 base).',
+    desc: 'Bold striped favorite. Produces hefty Gold Coins ($9 base).',
   },
   angelfish: {
     id: 'angelfish',
@@ -86,7 +86,7 @@ export const FISH_SPECIES = {
     name: 'Royal Angelfish',
     emoji: '🪸',
     cost: 260,
-    baseCoin: 78,
+    baseCoin: 16,
     speed: 2.05,
     scale: 1.05,
     sizeClass: 'medium',
@@ -100,7 +100,7 @@ export const FISH_SPECIES = {
     habitatCoords: [
       { x: 105, y: 114, r: 14 }, // Amazon & Orinoco rivers
     ],
-    desc: 'Graceful tall fins. Digests gourmet pellets into Emerald Coins ($78 base).',
+    desc: 'Graceful tall fins. Digests gourmet pellets into Emerald Coins ($16 base).',
   },
   discus: {
     id: 'discus',
@@ -108,7 +108,7 @@ export const FISH_SPECIES = {
     name: 'Sapphire Discus',
     emoji: '💎',
     cost: 440,
-    baseCoin: 135,
+    baseCoin: 27,
     speed: 2.2,
     scale: 1.12,
     sizeClass: 'large',
@@ -122,7 +122,7 @@ export const FISH_SPECIES = {
     habitatCoords: [
       { x: 110, y: 120, r: 13 }, // Central Amazon floodplains
     ],
-    desc: 'Luminous jewel fish. Drops shimmering Aqua Gems ($135 base).',
+    desc: 'Luminous jewel fish. Drops shimmering Aqua Gems ($27 base).',
   },
   arowana: {
     id: 'arowana',
@@ -130,7 +130,7 @@ export const FISH_SPECIES = {
     name: 'Golden Arowana',
     emoji: '🐉',
     cost: 820,
-    baseCoin: 250,
+    baseCoin: 50,
     speed: 2.65,
     scale: 1.38,
     sizeClass: 'large',
@@ -144,7 +144,7 @@ export const FISH_SPECIES = {
     habitatCoords: [
       { x: 278, y: 102, r: 15 }, // Southeast Asia / Mekong & Sumatra
     ],
-    desc: 'Legendary dragon fish. Drops Star Diamonds ($250 base)!',
+    desc: 'Legendary dragon fish. Drops Star Diamonds ($50 base)!',
   },
 };
 
@@ -203,14 +203,6 @@ export const EQUIPMENT_CATALOG = [
     desc: 'Scuttles along the sandbed automatically collecting fallen money for you!',
   },
   {
-    id: 'autoFeeder',
-    name: 'Auto-Feeder Arm',
-    emoji: '🦾',
-    maxTier: 2,
-    costs: [310, 700],
-    desc: 'Tank-mounted dispenser that drops pellets automatically when fish are hungry.',
-  },
-  {
     id: 'heater',
     name: 'Thermal Glass Heater',
     emoji: '🌡️',
@@ -238,15 +230,6 @@ export const FOOD_UPGRADES = [
     costs: [0, 75, 190, 420],
     tierNames: ['1 Pellet / Click', '2 Pellets / Click', '3 Pellets / Click', '5 Pellets / Click'],
     desc: 'Drop multiple food pellets with every click to feed a whole school at once.',
-  },
-  {
-    id: 'coinMagnet',
-    name: 'Money Magnet Cursor',
-    emoji: '🧲',
-    maxTier: 3,
-    costs: [0, 140, 360],
-    tierNames: ['Click to Collect', 'Hover Collect', 'Wide Vacuum Magnet'],
-    desc: 'Tier 2 collects coins on hover; Tier 3 pulls nearby coins right to your cursor!',
   },
 ];
 
@@ -354,7 +337,7 @@ export function sanitizeState(raw) {
     ledLamp: clampInt(eq.ledLamp, 0, 3, 0),
     treasureChest: clampInt(eq.treasureChest, 0, 2, 0),
     collectorCrab: clampInt(eq.collectorCrab, 0, 2, 0),
-    autoFeeder: clampInt(eq.autoFeeder, 0, 2, 0),
+    autoFeeder: 0,
     heater: clampInt(eq.heater, 0, 2, 0),
   };
 
@@ -362,7 +345,7 @@ export function sanitizeState(raw) {
   const upgrades = {
     foodQuality: clampInt(up.foodQuality, 1, 4, 1),
     multiDrop: clampInt(up.multiDrop, 1, 4, 1),
-    coinMagnet: clampInt(up.coinMagnet, 1, 3, 1),
+    coinMagnet: 1,
   };
 
   const discoveredSet = new Set();
