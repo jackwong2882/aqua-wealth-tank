@@ -2,60 +2,70 @@
 
 > **English** | **[繁體中文（香港）](#繁體中文香港)**
 
-An interactive 3D Three.js aquarium game where you feed fish with your mouse, collect the coins and gems they drop, and buy visible 3D equipment to upgrade your tank.
+An interactive 3D Three.js aquarium game where you feed sculpted 3D fish, collect glowing coins and gems, unlock Pokémon-style Fishpedia entries & achievements, and upgrade your tank set against an IFC 81/F daytime view of Hong Kong's Victoria Harbour.
 
 ## Quick Play
-- **Zero-setup**: Open `index.html` directly in your browser (Three.js is bundled in `bundle.js`, works offline).
-- **Local Server (Windows)**: Double-click `start-game.bat` (requires Python 3) or run:
+- **Play Online (GitHub Pages)**: https://jackwong2882.github.io/aqua-wealth-tank/
+- **Zero-setup (Offline)**: Open `index.html` directly in your browser (Three.js is bundled in `bundle.js`, works offline).
+- **Local Server (Windows / macOS)**: Double-click `start-game.bat` (requires Python 3) or run:
   ```bash
   python -m http.server 8765
   ```
+  *(Use `http://localhost:8765/` when testing Google Sign-In & Cloud Save.)*
 
 ## Controls
-- **Left-Click inside tank**: Drop food pellets (unlimited & free)
-- **Click coins / gems**: Collect money
+- **Left-Click inside tank**: Drop food pellets (unlimited & free; fish actively chase food when fullness `< 50%`)
+- **Click coins / gems**: Collect money (`$` coins & radiant gems)
+- **🔍 Fish Info (Toggle)**: Turn ON to inspect any fish's stats/glow ring or sell it (price grows with age, capped at 20% of buy price); keep OFF to avoid accidental clicks while feeding
 - **Right-Drag**: Orbit 3D camera
 - **Scroll wheel**: Zoom in / out
 
-## Features
-- **6 Fish Species** (`Golden Guppy`, `Neon Tetra`, `Reef Clownfish`, `Royal Angelfish`, `Sapphire Discus`, `Golden Arowana`) with growth leveling (`Lv.1`–`Lv.5`, max 24 fish)
-- **7 Visible 3D Tank Equipment Upgrades** (`Bubble Filter & Air Stone`, `Coral Reef & Kelp Forest`, `Full-Spectrum LED Hood`, `Sunken Treasure Chest`, `Robo-Hermit Collector`, `Auto-Feeder Arm`, `Thermal Glass Heater`)
-- **Food & Care Upgrades**: Food quality, multi-pellet drops per click, and cursor coin magnet
-- **Tank Controls**: 3 camera presets (`Front`, `Angle`, `Top`), 3 lighting modes (`Daylight`, `Sunset Reef`, `Abyssal Neon`), synthesized Web Audio SFX, and automatic `localStorage` saving
+## Features (v1.2.6)
+- **6 Sculpted 3D Fish Species (`Lv.1`–`Lv.5`, max 48 fish)**: `Golden Guppy` (`$3` base), `Neon Tetra` (`$5`), `Reef Clownfish` (`$9`), `Royal Angelfish` (`$16`), `Sapphire Discus` (`$27`), and `Golden Arowana` (`$50`) — featuring Option A+B hybrid sculpted silhouettes, procedural scale & gill textures, translucent radial-ray fins, soft rim-light glow, 2-segment smooth tail animation, partial schooling, and calm bottom resting.
+- **Fishpedia & Achievements (`📖`)**: Pokémon-style black silhouettes before discovery, species stories, likes, wild habitat descriptions, a 2D world habitat map, and 10 one-time coin reward achievements.
+- **6 Visible 3D Tank Equipment Upgrades**: `Bubble Filter & Air Stone`, `Coral Reef & Kelp Forest`, `Full-Spectrum LED Hood`, `Sunken Treasure Chest` (launches bonus coins outward onto clear sand), `Robo-Hermit Collector` (6-legged smart collector with obstacle avoidance & anti-stuck guard), and `Thermal Glass Heater`.
+- **2 Food & Care Upgrades**: Upgrade Food Quality and Multi-Pellet Drop per click.
+- **IFC 81/F Victoria Harbour Window Backdrop**: Cozy sunlit room with breezy sheer curtains overlooking Lion Rock, ICC, TST skyline, shimmering water, and 5 moving harbour ships (including Star Ferry & red-sail junk).
+- **Audio, Lighting & Settings (`⚙️`)**: 3 tank lighting modes (`Daylight`, `Sunset Reef`, `Abyssal Neon`), cheerful synthesized BGM & SFX, live English / 繁體中文（香港） language switcher, High / Low (Smooth) graphics toggle, and a **Real-Time FPS & Stability Monitor** inside Settings.
+- **Google Sign-In & Cloud Save**: Optional Firebase Authentication + Cloud Firestore sync with local-first `localStorage` saving and offline `file://` fallback.
 
 ---
 
 ## 繁體中文（香港）
 
-**AquaWealth 3D** 是一個使用 **Three.js** 製作的 3D 互動水族箱網頁遊戲。你可以用滑鼠親手餵魚、執起魚兒吃飽後「拉」出來的金幣與寶石，再用賺到的錢購買各式各樣會**直接裝進 3D 魚缸**的設備，打造你的自動生財水族箱！
+**AquaWealth 3D** 是一個使用 **Three.js** 製作的 3D 互動水族箱網頁遊戲。魚缸擺放於中環 IFC 81 樓望向香港維多利亞港的陽光窗邊，你可以親手餵養立體可愛的魚群、收集發光 `$` 金幣與寶石、解鎖寶可夢風格圖鑑及成就，並添置會**直接裝進 3D 魚缸**的設備，打造你的專屬療癒水族箱！
 
 ### 快速開始（免安裝即玩）
-* **直接雙擊遊玩（最簡單）**：直接雙擊打開 `index.html` 即可在瀏覽器遊玩（已將 Three.js 打包進 `bundle.js`，**無需安裝 Python 或伺服器，離線亦可遊玩**）。
-* **本機伺服器啟動（Windows）**：雙擊 `start-game.bat`（需已安裝 Python 3），或執行：
+* **線上即玩（GitHub Pages）**：https://jackwong2882.github.io/aqua-wealth-tank/
+* **雙擊離線遊玩**：直接打開 `index.html` 即可遊玩（已打包進 `bundle.js`，**離線亦可遊玩**）。
+* **本機伺服器啟動**：Windows 可雙擊 `start-game.bat`，或於終端機執行：
   ```bash
   python -m http.server 8765
   ```
+  *（如要測試 Google 登入與雲端存檔，請經 `http://localhost:8765/` 開啟。）*
 
 ### 操作方法
-* **滑鼠左鍵點擊魚缸水內**：投放魚糧（免費無限投放）
+* **滑鼠左鍵點擊魚缸水內**：投放魚糧（免費無限；魚兒飽食度低於 `50%` 會主動游上來搶食）
 * **滑鼠左鍵點擊金幣 / 寶石**：收集金錢
+* **🔍 查看魚隻開關**：開啟後點擊魚隻會亮起選取光環，可檢視狀態或賣魚（魚齡愈高賣價愈高，最高達買入價 20%）；平時關閉可避免餵魚時誤觸
 * **滑鼠右鍵按住拖曳**：360° 旋轉 3D 魚缸視角
 * **滑鼠滾輪**：放大 / 縮小視角
 
-### 遊戲特色與玩法
-1. **餵魚 ➔ 拉錢 ➔ 升級循環**：
-   * 魚兒吃飽消化約數秒後，會從尾巴後方掉出金幣或寶石（記得在消失前點擊收集）。
-   * 魚兒進食會累積經驗升級（最高 `Lv.5`），體型變大之餘，每升一級掉落的金錢價值亦會提升 **+25%**。
-2. **6 種可購買魚類**（魚缸上限 24 條）：
-   * 黃金孔雀魚（`Golden Guppy`）、霓虹燈魚（`Neon Tetra`）、珊瑚小丑魚（`Reef Clownfish`）、皇家神仙魚（`Royal Angelfish`）、藍寶石七彩神仙（`Sapphire Discus`）、黃金龍魚（`Golden Arowana`）。
-3. **7 款實體 3D 魚缸設備**（購買後會即時顯示在魚缸中）：
+### 遊戲特色與玩法（v1.2.6）
+1. **全新 A+B 混合 3D 雕塑魚群（魚缸上限 48 條）**：
+   * 6 種魚類：黃金孔雀魚（`$3`）、霓虹燈魚（`$5`）、珊瑚小丑魚（`$9`）、皇家神仙魚（`$16`）、藍寶石七彩神仙（`$27`）、黃金龍魚（`$50`）。
+   * 每種魚均具備流線雕塑身形、256×256 微鱗片漸層與鰓蓋細節、128×128 透光放射線魚鰭、柔和外輪廓光、兩段式擺尾、部分同種群游及缸底休息行為；進食升級（最高 `Lv.5`）可令體型長大並提升 **+25%** 掉錢價值。
+2. **寶可夢風格魚類圖鑑 & 成就系統（`📖`）**：
+   * 未擁有前以黑色剪影隱藏，解鎖後可閱覽小故事、喜好與 2D 世界棲息地地圖；另有 10 項一次性金幣獎勵成就。
+3. **6 款實體 3D 魚缸設備**（購買後即時呈現於魚缸內）：
    * **氣泡過濾器及氣泡石**：加快魚兒消化產錢速度。
    * **珊瑚礁及海草林**：增加所有金幣與寶石價值。
-   * **全光譜 LED 頂燈**：提升照明效果及金幣價值。
-   * **沉船寶箱**：定時自動打開並噴出額外金幣及寶石。
-   * **機械寄居蟹**：在沙地上自動爬行幫你撿錢。
-   * **自動餵食臂**：魚兒肚餓時自動投放魚糧。
-   * **恆溫玻璃加熱棒**：延長金幣留存時間並令魚兒游得更有活力。
-4. **魚糧與工具升級、燈光及自動存檔**：
-   * 可升級魚糧品質、每次點擊投糧數量及滑鼠吸金磁鐵。
-   * 支援 3 種視角快捷鍵（正面 / 斜角 / 俯視）、3 種燈光氣氛（日光 / 夕陽珊瑚礁 / 深海霓虹）、內置合成音效及瀏覽器 `localStorage` 自動存檔。
+   * **全光譜 LED 頂燈**：提升照明與金幣價值。
+   * **沉船寶箱**：定時打開並將額外金幣／寶石向空曠沙地噴出。
+   * **機械寄居蟹**：6 足立體蟹在沙床自動撿錢，具備障礙物閃避路徑與防卡死機制，不會穿模或卡在寶箱旁。
+   * **恆溫玻璃加熱棒**：延長金幣留存時間並令魚兒更有活力。
+4. **2 項魚糧升級**：可升級魚糧營養品質及每次點擊投糧數量。
+5. **IFC 81 樓維港窗景、療癒音樂與設定面板（`⚙️`）**：
+   * 窗外可見獅子山、ICC、尖沙咀天際線與 5 艘維港動態船隻（天星小輪、紅帆船、貨輪、郵輪、高速船），配搭微風吹拂半透明窗簾。
+   * 支援 3 種燈光氣氛（日光 / 夕陽珊瑚礁 / 深海霓虹）、輕快療癒 BGM 與設備專屬音效、即時英文 / 繁體中文（香港）切換、高畫質 / 流暢省電模式，以及設定彈窗內的**即時 FPS 與穩定度監測**。
+6. **Google 登入及雲端存檔**：可選用 Google 帳號同步進度至香港區 Cloud Firestore，同時保留本機 `localStorage` 優先存檔及離線遊玩體驗。

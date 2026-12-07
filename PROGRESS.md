@@ -6,9 +6,9 @@
 ---
 
 ## 1. 最新狀態總覽
-- **最後更新日期**：2026-12-07
-- **目前主線功能**：v1.2.2 經濟平衡、發光 `$` 金幣、寄居蟹實體避障與中環 IFC 81 樓日間維多利亞港海景
-- **目前階段**：已完成本機實作、`npm run build` 打包與驗證（未動用已發布之 `firestore.rules` 結構）
+- **最後更新日期**：2026-12-08
+- **目前主線功能**：v1.2.6 — A+B 混合微調版 3D 雕塑魚模型、設定彈窗即時 FPS 監測、IFC 81 樓日間維港海景與經濟平衡
+- **目前階段**：已完成實作、驗證並成功部署至 GitHub Pages（`main` 已推送至 `c8d8a6a`，同步 `firestore.rules` 相容架構）
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
   - **登入與資料庫**：Firebase Authentication（Google Sign-In，`prompt: 'select_account'` 彈窗揀帳號）+ Cloud Firestore（Hong Kong / `asia-east2`）
@@ -33,7 +33,7 @@
 ## 3. 程式碼實作進度檢查表（6 大步驟）
 
 - [x] **第 1 步**：建立 `package.json`（`three`、`firebase`、`esbuild`）並填入 `src/firebaseConfig.js`
-- [x] **第 2 步**：建立 `firestore.rules`（驗證 `request.auth.uid`、魚數量 `<= 24`、等級 `1–5`、設備階級上限、`money <= totalEarned + 100` 數值守恆與最短 3 秒寫入節流）
+- [x] **第 2 步**：建立 `firestore.rules`（驗證 `request.auth.uid`、魚數量上限最初 `<= 24` 並已於第 8 步／Step F 擴充至 `<= 48`、等級 `1–5`、設備階級上限、`money <= totalEarned + 100` 數值守恆與最短 3 秒寫入節流）
 - [x] **第 3 步**：完成 `src/auth.js` 與 `src/cloudSave.js`（Google 彈窗揀帳號登入／登出、Dirty Flag + 30 秒節流雲端同步、4.5 秒最短寫入間隔、`file://` 離線優雅降級）
 - [x] **第 4 步**：更新 `src/state.js` 實作訪客槽／帳號槽 `localStorage` 隔離、資料清洗（`sanitizeState`）與進度比對
 - [x] **第 5 步**：更新 `index.html`、`styles.css`、`src/main.js` 加入 HUD Google 登入按鈕、頭像（僅允許 `https://`）、名稱（`textContent` 防 XSS）、同步狀態按鈕、本機 vs 雲端衝突選擇彈窗及離開頁面自動補存
@@ -51,6 +51,15 @@
   - 重製高亮度發光 `$` 金幣與寶石光暈貼圖（`src/items.js`）
   - 升級機械寄居蟹 6 足模型與沙床障礙物圓形閃避路徑，杜絕穿模寶箱、氣泡石與珊瑚（`src/tank.js`）
   - 升級窗外風景為 **中環 IFC 81 樓望向香港維多利亞港日間海景**（獅子山、ICC、尖沙咀天際線與 5 艘動態航行船隻，含天星小輪及紅帆船）
+- [x] **第 10 步（v1.2.3 金幣方向與寄居蟹防卡死修復）**：
+  - 修正金幣雙面 `$` 圖示改為直立顯示（`src/items.js`）
+  - 沉船寶箱金幣改為向外徑向噴出並自動推離沙床障礙物，同時於機械寄居蟹加入 `stuckTimer` 防卡死保護（`src/tank.js`）
+- [x] **第 11 步（v1.2.4 魚類 3D 模型 A + B 混合微調升級）**：
+  - 於 `src/fish.js` 實作 6 種魚流線雕塑身形＋側向 UV、256×256 微鱗片漸層與鰓蓋細節貼圖、128×128 透光放射線魚鰭、柔和淡青外輪廓發光殼（`rimShell`）與兩段式擺尾
+  - 全魚種共用快取幾何與 `CanvasTexture`、零每幀記憶體配置，維持 48 條魚滿缸穩定 60 FPS
+- [x] **第 12 步（v1.2.5–v1.2.6 設定彈窗即時 FPS 監測與啟動防護）**：
+  - 於 `⚙️` 設定彈窗加入每 400 ms 節流採樣之即時 FPS / 幀耗時（ms）及三色穩定度標籤（僅在設定開啟時更新 `textContent`，支援英／繁中）
+  - 修正 `src/main.js` 內 FPS 欄位初始化順序並加上 `Number.isFinite` 防護，同步將 `index.html` 資源版本更新至 `?v=1.2.6`
 
 ---
 
@@ -73,6 +82,6 @@ npm run build
 - **Windows**：雙擊 `start-game.bat` 或 `python -m http.server 8765` → 打開 `http://localhost:8765/`
 
 ### 結束開發離開電腦前：
-1. 如有改動 `src/` 程式碼，務必執行 `npm run build` 重新打包 `bundle.js`。
-2. 更新本檔案 `PROGRESS.md` 的勾選進度與「最新狀態總覽」。
+1. 如有改動 `src/*.js` 或 `styles.css`，務必執行 `npm run build` 重新打包 `bundle.js`，並更新 `index.html` 的 `?v=1.2.x` 快取版本參數（確保 GitHub Pages 即時生效）。
+2. 更新本檔案 `PROGRESS.md`（及如有功能變動一併更新 `README.md`）的進度與「最新狀態總覽」。
 3. Commit 並 `git push origin main`，等另一部電腦可以直接接力。
