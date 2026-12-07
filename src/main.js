@@ -136,6 +136,10 @@ class FishTankGame {
 
     this.clock = new THREE.Clock();
     this._saveTimer = 0;
+    this._fpsFrameCount = 0;
+    this._fpsSampleStart = performance.now();
+    this._currentFps = 0;
+    this._currentFrameMs = 0;
     this._animate();
   }
 
@@ -384,6 +388,10 @@ class FishTankGame {
     this.btnQualityLow = document.getElementById('btn-quality-low');
     this.btnSettingFloating = document.getElementById('btn-setting-floating');
     this.btnSettingHints = document.getElementById('btn-setting-hints');
+    this.settingsFpsPill = document.getElementById('settings-fps-pill');
+    this.settingsFpsValue = document.getElementById('settings-fps-value');
+    this.settingsFpsMs = document.getElementById('settings-fps-ms');
+    this.settingsFpsStatus = document.getElementById('settings-fps-status');
 
     const closeSettings = () => {
       this.settingsModal.classList.add('hidden');
@@ -393,6 +401,7 @@ class FishTankGame {
     this.btnSettings.addEventListener('click', () => {
       if (this._closeAccountDropdown) this._closeAccountDropdown();
       this._renderSettingsUI();
+      this._renderFpsDisplay();
       this.settingsModal.classList.remove('hidden');
     });
 
@@ -519,6 +528,35 @@ class FishTankGame {
     this.btnSettingHints.classList.toggle('on', this.prefs.showHints);
     this.btnSettingHints.setAttribute('aria-pressed', String(this.prefs.showHints));
     this.btnSettingHints.textContent = this.prefs.showHints ? onLabel : offLabel;
+
+    this._renderFpsDisplay();
+  }
+
+  _renderFpsDisplay() {
+    if (!this.settingsFpsPill || !this.settingsFpsValue || !this.settingsFpsMs || !this.settingsFpsStatus) return;
+
+    if (this._currentFps <= 0) {
+      this.settingsFpsPill.className = 'fps-pill';
+      this.settingsFpsValue.textContent = '-- FPS';
+      this.settingsFpsMs.textContent = '-- ms';
+      this.settingsFpsStatus.textContent = t('settings.fpsMeasuring');
+      return;
+    }
+
+    const roundedFps = Math.round(this._currentFps);
+    this.settingsFpsValue.textContent = `${roundedFps} FPS`;
+    this.settingsFpsMs.textContent = `${this._currentFrameMs.toFixed(1)} ms`;
+
+    if (roundedFps >= 50) {
+      this.settingsFpsPill.className = 'fps-pill fps-stable';
+      this.settingsFpsStatus.textContent = t('settings.fpsStable');
+    } else if (roundedFps >= 30) {
+      this.settingsFpsPill.className = 'fps-pill fps-moderate';
+      this.settingsFpsStatus.textContent = t('settings.fpsModerate');
+    } else {
+      this.settingsFpsPill.className = 'fps-pill fps-laggy';
+      this.settingsFpsStatus.textContent = t('settings.fpsLaggy');
+    }
   }
 
   _persistState({ immediateCloud = false } = {}) {
@@ -1265,6 +1303,21 @@ class FishTankGame {
 
   _animate() {
     requestAnimationFrame(() => this._animate());
+
+    // Sample live FPS in a throttled 400ms window; update DOM only when Settings modal is open
+    this._fpsFrameCount += 1;
+    const nowMs = performance.now();
+    const fpsElapsedMs = nowMs - this._fpsSampleStart;
+    if (fpsElapsedMs >= 400) {
+      this._currentFps = (this._fpsFrameCount * 1000) / fpsElapsedMs;
+      this._currentFrameMs = fpsElapsedMs / Math.max(1, this._fpsFrameCount);
+      this._fpsFrameCount = 0;
+      this._fpsSampleStart = nowMs;
+      if (this.settingsModal && !this.settingsModal.classList.contains('hidden')) {
+        this._renderFpsDisplay();
+      }
+    }
+
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const elapsed = this.clock.elapsedTime;
 

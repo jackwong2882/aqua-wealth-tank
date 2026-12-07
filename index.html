@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AquaWealth 3D — Interactive Fish Tank Game</title>
-  <link rel="stylesheet" href="styles.css?v=1.2.4" />
+  <link rel="stylesheet" href="styles.css?v=1.2.5" />
 </head>
 <body>
   <div id="canvas-container"></div>
@@ -250,6 +250,15 @@
 
       <div class="settings-section">
         <div class="settings-section-title" data-i18n="settings.secGraphics">Graphics &amp; Display</div>
+        <div class="setting-row fps-monitor-row">
+          <span class="setting-label" data-i18n="settings.liveFps">Live Performance</span>
+          <div id="settings-fps-pill" class="fps-pill" aria-live="polite">
+            <span class="fps-dot" aria-hidden="true"></span>
+            <span id="settings-fps-value" class="fps-value">-- FPS</span>
+            <span id="settings-fps-ms" class="fps-ms">-- ms</span>
+            <span id="settings-fps-status" class="fps-status" data-i18n="settings.fpsMeasuring">Measuring...</span>
+          </div>
+        </div>
         <div class="setting-row setting-row-stack">
           <div class="setting-row-top">
             <span class="setting-label" data-i18n="settings.graphicsQuality">Graphics Quality</span>
@@ -311,6 +320,6 @@
     <div id="shop-items" class="shop-items"></div>
   </aside>
 
-  <script defer src="bundle.js?v=1.2.4"></script>
+  <script defer src="bundle.js?v=1.2.5"></script>
 </body>
 </html>
