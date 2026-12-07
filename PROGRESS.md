@@ -6,9 +6,9 @@
 ---
 
 ## 1. 最新狀態總覽
-- **最後更新日期**：2026-12-06
-- **目前主線功能**：遊戲設定（Settings）+ 中英雙語切換（`English` / `繁體中文`）
-- **目前階段**：已完成 Google 登入／Firestore 雲端存檔，並完成遊戲設定彈窗與中英雙語即時切換（UAT 全數通過），已重新打包 `bundle.js` 並推送至 GitHub Pages
+- **最後更新日期**：2026-12-07
+- **目前主線功能**：v1.2.0 遊戲性與視聽大升級（魚隻資訊卡與賣魚、48 條上限、微綠生病飢餓外觀、寶可夢風格圖鑑＋2D 世界地圖＋成就系統、明亮光柱水體與魚群行為、輕快背景音樂＋設備專屬音效）
+- **目前階段**：已完成本機實作、`npm run build` 打包與驗證；需記得於 Firebase Console 貼上並發布新版 `firestore.rules`（以支援 `fish.size() <= 48`、`ageSec`、`discoveredSpecies`、`achievements`）
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
   - **登入與資料庫**：Firebase Authentication（Google Sign-In，`prompt: 'select_account'` 彈窗揀帳號）+ Cloud Firestore（Hong Kong / `asia-east2`）
@@ -25,7 +25,7 @@
 - [x] **Step C — 啟用 Authentication → Google 登入**：已啟用 Google Sign-in
 - [x] **Step D — 確認授權網域拼寫（Authorized domains）**：`localhost` 及 **`jackwong2882.github.io`** 均已加入
 - [x] **Step E — 建立 Cloud Firestore 資料庫**：已於香港區域建立資料庫
-- [x] **Step F — 發布 Firestore 安全規則**：已將 `firestore.rules` 貼入 Firestore → Rules 並發布
+- [ ] **Step F — 發布 Firestore 安全規則**：需於 Firebase Console → Firestore → Rules 重新貼上並發布新版 `firestore.rules`（已擴充至 48 條魚、`ageSec`、`discoveredSpecies`、`achievements`）
 - [ ] **Step G（建議）— API Key 網域白名單**：於 Google Cloud Credentials 為前端 Web API Key 加入 HTTP Referrer 限制（`localhost` 與 `https://jackwong2882.github.io/*`）
 
 ---
@@ -39,6 +39,12 @@
 - [x] **第 5 步**：更新 `index.html`、`styles.css`、`src/main.js` 加入 HUD Google 登入按鈕、頭像（僅允許 `https://`）、名稱（`textContent` 防 XSS）、同步狀態按鈕、本機 vs 雲端衝突選擇彈窗及離開頁面自動補存
 - [x] **第 6 步**：已重新打包 `bundle.js`，完成 `http://localhost:8765` UAT 並 `git push` 上線 GitHub Pages
 - [x] **第 7 步（Settings & 雙語）**：新增 `src/i18n.js`（依系統語言自動預設 `English` / `繁體中文`）、`src/prefs.js`（獨立本機偏好 `aquawealth_3d_prefs_v1`，不影響 `firestore.rules`）、`⚙️` 設定彈窗（語言、音效開關與音量滑桿、High/Low 畫質模式、飄浮 `+$` 開關、提示列開關），並重新打包 `bundle.js`
+- [x] **第 8 步（v1.2.0 魚隻管理、圖鑑成就、明亮水體與 BGM）**：
+  - 魚隻點擊選取高亮光環、浮動資訊卡與年齡遞增賣魚（嚴格封頂買入價 20%），魚缸上限擴充至 `48` 條
+  - 取消飢餓圖示，改以淡綠色病態外觀呈現極度飢餓
+  - 新增 `src/fishpedia.js` 寶可夢風格黑影圖鑑（小故事、喜好、棲息地＋2D 世界分佈地圖）與 10 項成就系統
+  - 升級 `src/tank.js` / `src/fish.js`：Insaniquarium 風格明亮日光漸層與水底光柱、可愛呆萌魚面容、缸底休息、部分同種群游、小魚靈活大魚沉穩游姿，並改用共享幾何與暫存向量確保 60 FPS
+  - 擴充 `src/audio.js` 輕快療癒背景音樂（BGM 開關與音量控制）及氣泡塔、自動餵食臂、寶箱、寄居蟹專屬音效
 
 ---
 

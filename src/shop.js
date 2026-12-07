@@ -1,7 +1,7 @@
-import { EQUIPMENT_CATALOG, FISH_SPECIES, FOOD_UPGRADES } from './state.js';
+import { EQUIPMENT_CATALOG, FISH_SPECIES, FOOD_UPGRADES, MAX_FISH } from './state.js';
 import { t } from './i18n.js';
 
-export const MAX_FISH = 24;
+export { MAX_FISH };
 
 /**
  * Controls the Aquarium Shop drawer, tabs, HUD counters, and toast notifications.

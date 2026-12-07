@@ -7,6 +7,8 @@ export function createDefaultPrefs() {
   return {
     lang: detectSystemLang(),
     volume: 0.8,
+    bgmEnabled: true,
+    bgmVolume: 0.45,
     graphicsQuality: 'high',
     showFloatingText: true,
     showHints: true,
@@ -20,6 +22,12 @@ export function sanitizePrefs(raw) {
   const lang = SUPPORTED_LANGS.includes(raw.lang) ? raw.lang : defaults.lang;
   const volNum = Number(raw.volume);
   const volume = Number.isFinite(volNum) ? Math.max(0, Math.min(1, volNum)) : defaults.volume;
+  const bgmEnabled =
+    typeof raw.bgmEnabled === 'boolean' ? raw.bgmEnabled : defaults.bgmEnabled;
+  const bgmVolNum = Number(raw.bgmVolume);
+  const bgmVolume = Number.isFinite(bgmVolNum)
+    ? Math.max(0, Math.min(1, bgmVolNum))
+    : defaults.bgmVolume;
   const graphicsQuality = VALID_QUALITY.has(raw.graphicsQuality)
     ? raw.graphicsQuality
     : defaults.graphicsQuality;
@@ -31,6 +39,8 @@ export function sanitizePrefs(raw) {
   return {
     lang,
     volume,
+    bgmEnabled,
+    bgmVolume,
     graphicsQuality,
     showFloatingText,
     showHints,

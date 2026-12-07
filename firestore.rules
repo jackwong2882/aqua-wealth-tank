@@ -44,11 +44,12 @@ service cloud.firestore {
 
     function isValidFishItem(fish) {
       return fish is map
-        && fish.keys().hasOnly(['id', 'species', 'level', 'xp'])
+        && fish.keys().hasOnly(['id', 'species', 'level', 'xp', 'ageSec'])
         && fish.id is string && fish.id.size() >= 1 && fish.id.size() <= 32
         && fish.species in ['guppy', 'tetra', 'clownfish', 'angelfish', 'discus', 'arowana']
         && isValidIntRange(fish.level, 1, 5)
-        && isValidIntRange(fish.xp, 0, 100);
+        && isValidIntRange(fish.xp, 0, 100)
+        && (!('ageSec' in fish) || isValidIntRange(fish.ageSec, 0, 100000000));
     }
 
     function isValidSavePayload(data) {
@@ -59,6 +60,8 @@ service cloud.firestore {
           'fish',
           'equipment',
           'upgrades',
+          'discoveredSpecies',
+          'achievements',
           'lightMode',
           'muted',
           'nextFishSeq',
@@ -70,10 +73,12 @@ service cloud.firestore {
         && data.money <= data.totalEarned + 100
         && data.fish is list
         && data.fish.size() >= 1
-        && data.fish.size() <= 24
+        && data.fish.size() <= 48
         && isValidFishItem(data.fish[0])
         && isValidEquipment(data.equipment)
         && isValidUpgrades(data.upgrades)
+        && (!('discoveredSpecies' in data) || (data.discoveredSpecies is list && data.discoveredSpecies.size() <= 6))
+        && (!('achievements' in data) || (data.achievements is list && data.achievements.size() <= 20))
         && data.lightMode in ['daylight', 'sunset', 'abyss']
         && data.muted is bool
         && isValidIntRange(data.nextFishSeq, 1, 1000000)

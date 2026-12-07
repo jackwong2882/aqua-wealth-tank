@@ -23,11 +23,13 @@ export class AquariumTank {
     this.autoFeederArm = null;
     this.waterSurface = null;
     this.causticPlane = null;
+    this.sunbeams = [];
     this.ledBar = null;
     this.ledStripMat = null;
     this.heaterGlowMat = null;
     this.graphicsQuality = 'high';
     this._waterFrameCounter = 0;
+    this._airSoundTimer = 1.8;
     this._tempBubbleGeo = new THREE.SphereGeometry(0.06, 8, 8);
     this._tempBubbleMat = new THREE.MeshPhysicalMaterial({
       color: 0xe6fbff,
@@ -105,15 +107,39 @@ export class AquariumTank {
       this.group.add(m);
     });
 
-    // Translucent glass panels (back & sides + subtle front edge reflection)
+    // Bright Insaniquarium-style sunlit tropical backdrop
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = 512;
+    bgCanvas.height = 256;
+    const bgCtx = bgCanvas.getContext('2d');
+    const bgGrad = bgCtx.createLinearGradient(0, 0, 0, 256);
+    bgGrad.addColorStop(0, '#5be3ff');
+    bgGrad.addColorStop(0.32, '#22a6e3');
+    bgGrad.addColorStop(0.75, '#1270ad');
+    bgGrad.addColorStop(1, '#0b4b7a');
+    bgCtx.fillStyle = bgGrad;
+    bgCtx.fillRect(0, 0, 512, 256);
+
+    // Subtle soft distant reef silhouettes near bottom
+    bgCtx.fillStyle = 'rgba(10, 66, 108, 0.38)';
+    bgCtx.beginPath();
+    bgCtx.moveTo(0, 256);
+    bgCtx.lineTo(0, 212);
+    bgCtx.quadraticCurveTo(70, 182, 140, 214);
+    bgCtx.quadraticCurveTo(220, 232, 310, 196);
+    bgCtx.quadraticCurveTo(410, 174, 512, 208);
+    bgCtx.lineTo(512, 256);
+    bgCtx.closePath();
+    bgCtx.fill();
+
+    const bgTex = new THREE.CanvasTexture(bgCanvas);
+    bgTex.colorSpace = THREE.SRGBColorSpace;
     const backWall = new THREE.Mesh(
       new THREE.PlaneGeometry(width, height),
-      new THREE.MeshPhysicalMaterial({
-        color: 0x0c3c5c,
+      new THREE.MeshBasicMaterial({
+        map: bgTex,
         transparent: true,
-        opacity: 0.42,
-        roughness: 0.15,
-        metalness: 0.1,
+        opacity: 0.78,
         side: THREE.DoubleSide,
       })
     );
@@ -121,7 +147,7 @@ export class AquariumTank {
     this.group.add(backWall);
 
     const glassMat = new THREE.MeshPhysicalMaterial({
-      color: 0x8ae8ff,
+      color: 0xaef2ff,
       transparent: true,
       opacity: 0.08,
       roughness: 0.05,
@@ -167,8 +193,8 @@ export class AquariumTank {
     geo.computeVertexNormals();
 
     const sandMat = new THREE.MeshStandardMaterial({
-      color: 0xd9be8c,
-      roughness: 0.92,
+      color: 0xf2dda4,
+      roughness: 0.88,
       metalness: 0.02,
     });
     const sand = new THREE.Mesh(geo, sandMat);
@@ -178,7 +204,7 @@ export class AquariumTank {
 
     // Base gravel pebbles
     const pebbleGeo = new THREE.DodecahedronGeometry(0.18, 0);
-    const pebbleColors = [0x6e7f8d, 0x9b8e7e, 0x566875, 0xbfa888];
+    const pebbleColors = [0x89a1b5, 0xc2b29b, 0x71899c, 0xdcc59b];
     for (let i = 0; i < 22; i++) {
       const mat = new THREE.MeshStandardMaterial({
         color: pebbleColors[i % pebbleColors.length],
@@ -203,9 +229,9 @@ export class AquariumTank {
     const waterGeo = new THREE.PlaneGeometry(width - 0.1, depth - 0.1, 28, 18);
     waterGeo.rotateX(-Math.PI / 2);
     const waterMat = new THREE.MeshPhysicalMaterial({
-      color: 0x3ec8ff,
+      color: 0x6ce3ff,
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.24,
       roughness: 0.08,
       metalness: 0.1,
       side: THREE.DoubleSide,
@@ -228,7 +254,7 @@ export class AquariumTank {
       const cy = (Math.cos(i * 5.7) * 0.5 + 0.5) * 256;
       const r = 18 + (i % 6) * 8;
       const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
-      grad.addColorStop(0, 'rgba(130, 240, 255, 0.35)');
+      grad.addColorStop(0, 'rgba(170, 248, 255, 0.45)');
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
@@ -243,13 +269,49 @@ export class AquariumTank {
     this.causticMat = new THREE.MeshBasicMaterial({
       map: causticTex,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.42,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     this.causticPlane = new THREE.Mesh(causticGeo, this.causticMat);
     this.causticPlane.position.y = TANK_BOUNDS.sandY + 0.14;
     this.group.add(this.causticPlane);
+
+    // Volumetric sunlit god-rays descending from water surface
+    const rayCanvas = document.createElement('canvas');
+    rayCanvas.width = 128;
+    rayCanvas.height = 256;
+    const rayCtx = rayCanvas.getContext('2d');
+    const rayGrad = rayCtx.createLinearGradient(0, 0, 0, 256);
+    rayGrad.addColorStop(0, 'rgba(205, 252, 255, 0.28)');
+    rayGrad.addColorStop(0.55, 'rgba(130, 238, 255, 0.11)');
+    rayGrad.addColorStop(1, 'rgba(130, 238, 255, 0)');
+    rayCtx.fillStyle = rayGrad;
+    rayCtx.fillRect(0, 0, 128, 256);
+
+    const rayTex = new THREE.CanvasTexture(rayCanvas);
+    const rayGeo = new THREE.PlaneGeometry(2.3, TANK_BOUNDS.height - 0.6);
+    const rayConfigs = [
+      { x: -4.2, z: -1.6, tilt: -0.14, phase: 0.2 },
+      { x: -1.1, z: -0.4, tilt: -0.1, phase: 1.7 },
+      { x: 2.1, z: -1.3, tilt: -0.16, phase: 3.1 },
+      { x: 4.7, z: -0.2, tilt: -0.12, phase: 4.4 },
+    ];
+    rayConfigs.forEach((cfg) => {
+      const mat = new THREE.MeshBasicMaterial({
+        map: rayTex,
+        transparent: true,
+        opacity: 0.55,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const beam = new THREE.Mesh(rayGeo, mat);
+      beam.position.set(cfg.x, 0.1, cfg.z);
+      beam.rotation.z = cfg.tilt;
+      this.group.add(beam);
+      this.sunbeams.push({ mesh: beam, baseX: cfg.x, baseTilt: cfg.tilt, phase: cfg.phase, mat });
+    });
   }
 
   _seedAmbientBubbles() {
@@ -289,7 +351,10 @@ export class AquariumTank {
     this.graphicsQuality = quality === 'low' ? 'low' : 'high';
     const isLow = this.graphicsQuality === 'low';
     if (this.causticMat) {
-      this.causticMat.opacity = isLow ? 0.16 : 0.32;
+      this.causticMat.opacity = isLow ? 0.2 : 0.42;
+    }
+    for (const beam of this.sunbeams) {
+      beam.mesh.visible = !isLow;
     }
     let ambientIdx = 0;
     for (const b of this.bubbles) {
@@ -335,15 +400,6 @@ export class AquariumTank {
     this.ledBar = null;
     this.ledStripMat = null;
     this.heaterGlowMat = null;
-    this.graphicsQuality = 'high';
-    this._waterFrameCounter = 0;
-    this._tempBubbleGeo = new THREE.SphereGeometry(0.06, 8, 8);
-    this._tempBubbleMat = new THREE.MeshPhysicalMaterial({
-      color: 0xe6fbff,
-      transparent: true,
-      opacity: 0.65,
-      roughness: 0.05,
-    });
 
     if (equipment.airStone > 0) this._buildAirStone(equipment.airStone);
     if (equipment.reefDecor > 0) this._buildReefDecor(equipment.reefDecor);
@@ -698,7 +754,7 @@ export class AquariumTank {
    * Per-frame animation for water waves, bubbles, swaying kelp, treasure chest,
    * collector crabs, and auto-feeder arm.
    */
-  update(dt, elapsed, { equipment, coins, hungryCount, onSpawnChestBonus, onAutoFeed, onCollectCoin }) {
+  update(dt, elapsed, { equipment, coins, hungryCount, onSpawnChestBonus, onAutoFeed, onCollectCoin, onAirBubbleSound }) {
     // 1. Water surface wave (throttled in Low graphics mode)
     if (this.waterSurface) {
       this._waterFrameCounter++;
@@ -713,31 +769,45 @@ export class AquariumTank {
       }
     }
 
-    // 2. Caustic drift
+    // 2. Caustic drift & subtle sunbeam sway
     if (this.causticMat && this.causticMat.map) {
       this.causticMat.map.offset.x = elapsed * 0.025;
       this.causticMat.map.offset.y = Math.sin(elapsed * 0.35) * 0.05;
     }
+    if (this.graphicsQuality !== 'low') {
+      for (const beam of this.sunbeams) {
+        beam.mesh.position.x = beam.baseX + Math.sin(elapsed * 0.45 + beam.phase) * 0.35;
+        beam.mesh.rotation.z = beam.baseTilt + Math.sin(elapsed * 0.35 + beam.phase) * 0.03;
+        beam.mat.opacity = 0.45 + Math.sin(elapsed * 0.8 + beam.phase) * 0.12;
+      }
+    }
 
-    // 3. Air stone bubble emission
+    // 3. Air stone bubble emission + throttled bubble audio
     const bubbleRateScale = this.graphicsQuality === 'low' ? 0.45 : 1.0;
-    if (equipment.airStone > 0 && Math.random() < dt * (4 + equipment.airStone * 4.5) * bubbleRateScale) {
-      const { halfW, halfD, sandY } = TANK_BOUNDS;
-      this.spawnBubble(
-        -halfW + 1.1 + (Math.random() - 0.5) * 0.35,
-        sandY + 1.35,
-        -halfD + 1.0 + (Math.random() - 0.5) * 0.35,
-        0.5 + Math.random() * 0.7,
-        1.5 + Math.random() * 0.8
-      );
-      if (equipment.airStone >= 3 && Math.random() < 0.45) {
+    if (equipment.airStone > 0) {
+      this._airSoundTimer -= dt;
+      if (this._airSoundTimer <= 0) {
+        this._airSoundTimer = 1.6 + Math.random() * 1.3;
+        if (onAirBubbleSound) onAirBubbleSound();
+      }
+      if (Math.random() < dt * (4 + equipment.airStone * 4.5) * bubbleRateScale) {
+        const { halfW, halfD, sandY } = TANK_BOUNDS;
         this.spawnBubble(
-          halfW - 1.3 + (Math.random() - 0.5) * 0.3,
-          sandY + 0.35,
-          -halfD + 1.1 + (Math.random() - 0.5) * 0.3,
-          0.55 + Math.random() * 0.6,
-          1.45 + Math.random() * 0.8
+          -halfW + 1.1 + (Math.random() - 0.5) * 0.35,
+          sandY + 1.35,
+          -halfD + 1.0 + (Math.random() - 0.5) * 0.35,
+          0.5 + Math.random() * 0.7,
+          1.5 + Math.random() * 0.8
         );
+        if (equipment.airStone >= 3 && Math.random() < 0.45) {
+          this.spawnBubble(
+            halfW - 1.3 + (Math.random() - 0.5) * 0.3,
+            sandY + 0.35,
+            -halfD + 1.1 + (Math.random() - 0.5) * 0.3,
+            0.55 + Math.random() * 0.6,
+            1.45 + Math.random() * 0.8
+          );
+        }
       }
     }
 
@@ -819,7 +889,7 @@ export class AquariumTank {
       }
 
       if (targetCoin && dist < 0.72) {
-        onCollectCoin(targetCoin);
+        onCollectCoin(targetCoin, true);
       }
     }
 

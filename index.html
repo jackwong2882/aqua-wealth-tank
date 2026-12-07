@@ -54,6 +54,7 @@
       <button id="btn-camera-top" class="icon-btn" data-i18n="btn.top" data-i18n-title="btn.topTitle" title="Top-Down View">Top</button>
       <button id="btn-light-mode" class="icon-btn" data-i18n-title="btn.lightTitle" title="Cycle Tank Lighting">☀️ Daylight</button>
       <button id="btn-sound" class="icon-btn" data-i18n-title="btn.soundTitle" title="Toggle Sound">🔊</button>
+      <button id="btn-fishpedia" class="icon-btn fishpedia-btn" data-i18n-title="btn.fishpediaTitle" title="Fishpedia &amp; Achievements" aria-label="Fishpedia &amp; Achievements">📖<span id="fishpedia-dot" class="notif-dot hidden"></span></button>
       <button id="btn-reset" class="icon-btn danger" data-i18n-title="btn.resetTitle" title="Reset Tank Progress">↺</button>
       <button id="btn-settings" class="icon-btn" data-i18n-title="btn.settingsTitle" title="Game Settings" aria-label="Game Settings">⚙️</button>
 
@@ -100,8 +101,109 @@
     <button id="btn-dismiss-hint" aria-label="Dismiss hint">✕</button>
   </div>
 
-  <!-- Selected Fish Inspector (shows when hovering or clicking a fish? Or quick stats) -->
+  <!-- Selected Fish Inspector Card -->
+  <aside id="fish-inspector" class="fish-inspector hidden" aria-live="polite">
+    <div class="inspector-header">
+      <div class="inspector-title-wrap">
+        <span id="inspector-emoji" class="inspector-emoji">🐠</span>
+        <div>
+          <div class="inspector-name-row">
+            <span id="inspector-name" class="inspector-name">Golden Guppy</span>
+            <span id="inspector-level" class="inspector-level">Lv.1</span>
+          </div>
+          <span id="inspector-status" class="inspector-status healthy">Healthy</span>
+        </div>
+      </div>
+      <button id="btn-close-inspector" class="modal-close-btn" aria-label="Close fish inspector">✕</button>
+    </div>
+
+    <div class="inspector-bars">
+      <div class="inspector-bar-row">
+        <span data-i18n="inspector.fullness">Fullness</span>
+        <span id="inspector-fullness-text">75%</span>
+      </div>
+      <div class="progress-track">
+        <div id="inspector-fullness-bar" class="progress-fill fullness"></div>
+      </div>
+
+      <div class="inspector-bar-row">
+        <span data-i18n="inspector.xp">Growth XP</span>
+        <span id="inspector-xp-text">0/4</span>
+      </div>
+      <div class="progress-track">
+        <div id="inspector-xp-bar" class="progress-fill xp"></div>
+      </div>
+    </div>
+
+    <div class="inspector-meta-grid">
+      <div class="inspector-meta-cell">
+        <span class="meta-label" data-i18n="inspector.age">Tank Time</span>
+        <span id="inspector-age" class="meta-val">0m 00s</span>
+      </div>
+      <div class="inspector-meta-cell">
+        <span class="meta-label" data-i18n="inspector.dropValue">Est. Drop</span>
+        <span id="inspector-drop" class="meta-val">$14</span>
+      </div>
+    </div>
+
+    <p class="inspector-cap-note" data-i18n="inspector.sellCapNote">Resale grows with age (capped at 20% of buy price)</p>
+    <button id="btn-sell-fish" class="sell-fish-btn" type="button">Sell Fish (+$4)</button>
+  </aside>
+
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Fishpedia & Achievements Modal -->
+  <div id="fishpedia-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fishpedia-modal-title">
+    <div class="modal-card fishpedia-modal-card">
+      <div class="modal-header-row">
+        <div class="dex-header-left">
+          <h3 id="fishpedia-modal-title" data-i18n="dex.title">📖 Fishpedia &amp; Achievements</h3>
+          <span id="dex-progress-badge" class="dex-progress-badge">1/6</span>
+        </div>
+        <button id="btn-close-fishpedia" class="modal-close-btn" aria-label="Close Fishpedia">✕</button>
+      </div>
+
+      <div class="dex-tabs" role="tablist">
+        <button id="dex-tab-fish" class="seg-btn active" type="button" data-i18n="dex.tabFish">🐟 Fishpedia</button>
+        <button id="dex-tab-ach" class="seg-btn" type="button" data-i18n="dex.tabAchievements">🏆 Achievements</button>
+      </div>
+
+      <div id="dex-fish-view" class="dex-fish-view">
+        <div id="dex-species-grid" class="dex-species-grid"></div>
+        <div class="dex-detail-panel">
+          <div class="dex-detail-top">
+            <div id="dex-detail-art" class="dex-detail-art"></div>
+            <div class="dex-detail-headings">
+              <span id="dex-detail-num" class="dex-detail-num">#001</span>
+              <h4 id="dex-detail-name" class="dex-detail-name">Golden Guppy</h4>
+              <p id="dex-detail-meta" class="dex-detail-meta"></p>
+            </div>
+          </div>
+          <div class="dex-info-block">
+            <span class="dex-info-label" data-i18n="dex.storyLabel">Story</span>
+            <p id="dex-detail-story" class="dex-info-text"></p>
+          </div>
+          <div class="dex-info-block">
+            <span class="dex-info-label" data-i18n="dex.likesLabel">Likes &amp; Habits</span>
+            <p id="dex-detail-likes" class="dex-info-text"></p>
+          </div>
+          <div class="dex-info-block">
+            <span class="dex-info-label" data-i18n="dex.habitatLabel">Wild Habitat</span>
+            <p id="dex-detail-habitat" class="dex-info-text"></p>
+          </div>
+          <div class="dex-map-wrap">
+            <span class="dex-info-label" data-i18n="dex.mapCaption">2D World Habitat Map</span>
+            <div id="dex-world-map" class="dex-world-map"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="dex-ach-view" class="dex-ach-view hidden">
+        <div id="ach-summary" class="ach-summary"></div>
+        <div id="ach-list" class="ach-list"></div>
+      </div>
+    </div>
+  </div>
 
   <!-- Game Settings Modal -->
   <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
@@ -129,10 +231,21 @@
           <button id="btn-setting-sound" class="toggle-pill" type="button" aria-pressed="true">On</button>
         </div>
         <div class="setting-row">
-          <span class="setting-label" data-i18n="settings.volume">Volume</span>
+          <span class="setting-label" data-i18n="settings.volume">SFX Volume</span>
           <div class="volume-control">
             <input id="input-volume" class="volume-slider" type="range" min="0" max="100" step="5" value="80" />
             <span id="volume-value-label" class="volume-value">80%</span>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label" data-i18n="settings.bgm">Background Music</span>
+          <button id="btn-setting-bgm" class="toggle-pill" type="button" aria-pressed="true">On</button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label" data-i18n="settings.bgmVolume">Music Volume</span>
+          <div class="volume-control">
+            <input id="input-bgm-volume" class="volume-slider" type="range" min="0" max="100" step="5" value="45" />
+            <span id="bgm-volume-label" class="volume-value">45%</span>
           </div>
         </div>
       </div>

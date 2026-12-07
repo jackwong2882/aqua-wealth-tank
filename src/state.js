@@ -9,92 +9,157 @@ export const TANK_BOUNDS = {
   waterTopY: 3.75,
 };
 
+export const MAX_FISH = 48;
+
 export const FISH_SPECIES = {
   guppy: {
     id: 'guppy',
+    dexNo: '001',
     name: 'Golden Guppy',
     emoji: '🐠',
     cost: 35,
     baseCoin: 14,
     speed: 2.35,
     scale: 0.72,
+    sizeClass: 'small',
+    agility: 1.35,
+    wagFreqMult: 1.35,
+    wagAmpMult: 1.15,
     bodyColor: 0xff8a2b,
     finColor: 0xffd15c,
     accentColor: 0xfff0b3,
     coinStyle: 'gold',
+    habitatCoords: [
+      { x: 108, y: 105, r: 13 }, // Northern South America / Trinidad
+      { x: 96, y: 92, r: 9 },   // Caribbean
+    ],
     desc: 'Cheerful starter swimmer. Eats eagerly and drops Gold Coins ($14 base).',
   },
   tetra: {
     id: 'tetra',
+    dexNo: '002',
     name: 'Neon Tetra',
     emoji: '🐟',
     cost: 80,
     baseCoin: 26,
     speed: 3.1,
     scale: 0.62,
+    sizeClass: 'small',
+    agility: 1.4,
+    wagFreqMult: 1.42,
+    wagAmpMult: 1.15,
     bodyColor: 0x16c8ff,
     finColor: 0xff3b7f,
     accentColor: 0xa6f7ff,
     coinStyle: 'silver',
+    habitatCoords: [
+      { x: 103, y: 118, r: 15 }, // Amazon Basin
+    ],
     desc: 'Fast glowing reef swimmer. Drops Radiant Silver Coins ($26 base).',
   },
   clownfish: {
     id: 'clownfish',
+    dexNo: '003',
     name: 'Reef Clownfish',
     emoji: '🐡',
     cost: 150,
     baseCoin: 46,
     speed: 2.5,
     scale: 0.88,
+    sizeClass: 'medium',
+    agility: 1.0,
+    wagFreqMult: 1.0,
+    wagAmpMult: 1.0,
     bodyColor: 0xff5a1f,
     finColor: 0xffffff,
     accentColor: 0x1f1f24,
     coinStyle: 'gold',
+    habitatCoords: [
+      { x: 292, y: 112, r: 14 }, // Coral Triangle / Indonesia
+      { x: 316, y: 132, r: 12 }, // Great Barrier Reef
+    ],
     desc: 'Bold striped favorite. Produces hefty Gold Coins ($46 base).',
   },
   angelfish: {
     id: 'angelfish',
+    dexNo: '004',
     name: 'Royal Angelfish',
     emoji: '🪸',
     cost: 260,
     baseCoin: 78,
     speed: 2.05,
     scale: 1.05,
+    sizeClass: 'medium',
+    agility: 0.92,
+    wagFreqMult: 0.9,
+    wagAmpMult: 0.95,
     bodyColor: 0xf7d060,
     finColor: 0x2a3142,
     accentColor: 0xfff5c7,
     coinStyle: 'emerald',
+    habitatCoords: [
+      { x: 105, y: 114, r: 14 }, // Amazon & Orinoco rivers
+    ],
     desc: 'Graceful tall fins. Digests gourmet pellets into Emerald Coins ($78 base).',
   },
   discus: {
     id: 'discus',
+    dexNo: '005',
     name: 'Sapphire Discus',
     emoji: '💎',
     cost: 440,
     baseCoin: 135,
     speed: 2.2,
     scale: 1.12,
+    sizeClass: 'large',
+    agility: 0.72,
+    wagFreqMult: 0.65,
+    wagAmpMult: 0.8,
     bodyColor: 0x2f7dff,
     finColor: 0x45ffd2,
     accentColor: 0xa3d8ff,
     coinStyle: 'gem',
+    habitatCoords: [
+      { x: 110, y: 120, r: 13 }, // Central Amazon floodplains
+    ],
     desc: 'Luminous jewel fish. Drops shimmering Aqua Gems ($135 base).',
   },
   arowana: {
     id: 'arowana',
+    dexNo: '006',
     name: 'Golden Arowana',
     emoji: '🐉',
     cost: 820,
     baseCoin: 250,
     speed: 2.65,
     scale: 1.38,
+    sizeClass: 'large',
+    agility: 0.65,
+    wagFreqMult: 0.58,
+    wagAmpMult: 0.75,
     bodyColor: 0xffbe2e,
     finColor: 0xff6238,
     accentColor: 0xfff6bd,
     coinStyle: 'diamond',
+    habitatCoords: [
+      { x: 278, y: 102, r: 15 }, // Southeast Asia / Mekong & Sumatra
+    ],
     desc: 'Legendary dragon fish. Drops Star Diamonds ($250 base)!',
   },
 };
+
+export const ACHIEVEMENTS = [
+  { id: 'first_feed', emoji: '🍤', reward: 15 },
+  { id: 'first_sell', emoji: '🤝', reward: 20 },
+  { id: 'school_10', emoji: '🐟', reward: 50 },
+  { id: 'school_25', emoji: '🌊', reward: 150 },
+  { id: 'species_all', emoji: '📖', reward: 300 },
+  { id: 'level_5', emoji: '⭐', reward: 120 },
+  { id: 'earned_1k', emoji: '🪙', reward: 100 },
+  { id: 'earned_10k', emoji: '👑', reward: 500 },
+  { id: 'equip_5', emoji: '⚙️', reward: 120 },
+  { id: 'equip_all', emoji: '🏆', reward: 400 },
+];
 
 export const EQUIPMENT_CATALOG = [
   {
@@ -190,8 +255,10 @@ const GUEST_SAVE_KEY = 'aquawealth_3d_save_v1';
 const USER_SAVE_PREFIX = 'aquawealth_3d_save_uid_';
 const VALID_LIGHT_MODES = new Set(['daylight', 'sunset', 'abyss']);
 const VALID_SPECIES_IDS = new Set(Object.keys(FISH_SPECIES));
-const MAX_FISH_COUNT = 24;
+const VALID_ACHIEVEMENT_IDS = new Set(ACHIEVEMENTS.map((a) => a.id));
+const MAX_FISH_COUNT = MAX_FISH;
 const MAX_MONEY = 1000000000;
+const FULL_SELL_AGE_SEC = 1800; // 30 minutes reaches max 20% resale cap
 
 function getStorageKey(uid = null) {
   return uid ? `${USER_SAVE_PREFIX}${uid}` : GUEST_SAVE_KEY;
@@ -203,14 +270,27 @@ function clampInt(val, min, max, fallback) {
   return Math.max(min, Math.min(max, Math.floor(num)));
 }
 
+/**
+ * Computes fish resale price (10% base -> up to strict 20% cap of purchase cost).
+ */
+export function getFishSellPrice(fishData) {
+  const sp = FISH_SPECIES[fishData?.species] || FISH_SPECIES.guppy;
+  const minPrice = Math.max(1, Math.round(sp.cost * 0.1));
+  const maxPrice = Math.max(minPrice, Math.floor(sp.cost * 0.2));
+  const ageSec = Math.max(0, Number(fishData?.ageSec) || 0);
+  const ageRatio = Math.min(1, ageSec / FULL_SELL_AGE_SEC);
+  const computed = Math.round(minPrice + (maxPrice - minPrice) * ageRatio);
+  return Math.max(1, Math.min(maxPrice, computed));
+}
+
 export function createInitialState() {
   return {
     schemaVersion: SAVE_SCHEMA_VERSION,
     money: 100,
     totalEarned: 0,
     fish: [
-      { id: 'f1', species: 'guppy', level: 1, xp: 0 },
-      { id: 'f2', species: 'guppy', level: 1, xp: 0 },
+      { id: 'f1', species: 'guppy', level: 1, xp: 0, ageSec: 0 },
+      { id: 'f2', species: 'guppy', level: 1, xp: 0, ageSec: 0 },
     ],
     equipment: {
       airStone: 0,
@@ -226,6 +306,8 @@ export function createInitialState() {
       multiDrop: 1,
       coinMagnet: 1,
     },
+    discoveredSpecies: ['guppy'],
+    achievements: [],
     lightMode: 'daylight',
     muted: false,
     nextFishSeq: 3,
@@ -260,6 +342,7 @@ export function sanitizeState(raw) {
       species,
       level: clampInt(f.level, 1, 5, 1),
       xp: clampInt(f.xp, 0, 100, 0),
+      ageSec: clampInt(f.ageSec, 0, 100000000, 0),
     });
   }
   const safeFish = fish.length > 0 ? fish : base.fish;
@@ -282,6 +365,25 @@ export function sanitizeState(raw) {
     coinMagnet: clampInt(up.coinMagnet, 1, 3, 1),
   };
 
+  const discoveredSet = new Set();
+  if (Array.isArray(raw.discoveredSpecies)) {
+    for (const spId of raw.discoveredSpecies) {
+      if (VALID_SPECIES_IDS.has(spId)) discoveredSet.add(spId);
+    }
+  }
+  for (const f of safeFish) {
+    discoveredSet.add(f.species);
+  }
+  const discoveredSpecies = Array.from(discoveredSet).slice(0, 6);
+
+  const achievementSet = new Set();
+  if (Array.isArray(raw.achievements)) {
+    for (const achId of raw.achievements) {
+      if (VALID_ACHIEVEMENT_IDS.has(achId)) achievementSet.add(achId);
+    }
+  }
+  const achievements = Array.from(achievementSet).slice(0, 20);
+
   const lightMode = VALID_LIGHT_MODES.has(raw.lightMode) ? raw.lightMode : base.lightMode;
   const muted = Boolean(raw.muted);
   const nextFishSeq = clampInt(raw.nextFishSeq, safeFish.length + 1, 1000000, safeFish.length + 1);
@@ -294,6 +396,8 @@ export function sanitizeState(raw) {
     fish: safeFish,
     equipment,
     upgrades,
+    discoveredSpecies,
+    achievements,
     lightMode,
     muted,
     nextFishSeq,
@@ -313,6 +417,8 @@ export function buildCloudPayload(state) {
     fish: clean.fish,
     equipment: clean.equipment,
     upgrades: clean.upgrades,
+    discoveredSpecies: clean.discoveredSpecies,
+    achievements: clean.achievements,
     lightMode: clean.lightMode,
     muted: clean.muted,
     nextFishSeq: clean.nextFishSeq,
@@ -331,6 +437,7 @@ export function hasMeaningfulProgress(state) {
   }
   if (Object.values(state.equipment || {}).some((tier) => tier > 0)) return true;
   if (Object.values(state.upgrades || {}).some((tier) => tier > 1)) return true;
+  if (Array.isArray(state.achievements) && state.achievements.length > 0) return true;
   return false;
 }
 
@@ -348,7 +455,8 @@ export function areSavesEquivalent(a, b) {
     ca.fish.length === cb.fish.length &&
     JSON.stringify(ca.fish) === JSON.stringify(cb.fish) &&
     JSON.stringify(ca.equipment) === JSON.stringify(cb.equipment) &&
-    JSON.stringify(ca.upgrades) === JSON.stringify(cb.upgrades)
+    JSON.stringify(ca.upgrades) === JSON.stringify(cb.upgrades) &&
+    JSON.stringify(ca.achievements) === JSON.stringify(cb.achievements)
   );
 }
 
