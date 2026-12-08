@@ -8,7 +8,7 @@
 ## 1. 最新狀態總覽
 - **最後更新日期**：2026-12-08
 - **目前主線功能**：v1.2.7 — 新增「暹羅鬥魚」（3D 雙層流體絲綢長尾）及「雞泡魚」（深墨綠斑點＋門牙搞笑臉＋點擊發脹 5 秒／冷卻 20 秒互動）
-- **目前階段**：已完成實作與本機打包驗證（`firestore.rules` 已擴充至 8 個魚種，需於 Firebase Console 貼上發布新版規則）
+- **目前階段**：已完成實作、本機實測並推送至 GitHub Pages（`main` 已更新至 `v1.2.7`；`firestore.rules` 已擴充至 8 個魚種，記得於 Firebase Console 貼上發布新版規則）
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
   - **登入與資料庫**：Firebase Authentication（Google Sign-In，`prompt: 'select_account'` 彈窗揀帳號）+ Cloud Firestore（Hong Kong / `asia-east2`）
@@ -30,7 +30,7 @@
 
 ---
 
-## 3. 程式碼實作進度檢查表（6 大步驟）
+## 3. 程式碼實作進度檢查表
 
 - [x] **第 1 步**：建立 `package.json`（`three`、`firebase`、`esbuild`）並填入 `src/firebaseConfig.js`
 - [x] **第 2 步**：建立 `firestore.rules`（驗證 `request.auth.uid`、魚數量上限最初 `<= 24` 並已於第 8 步／Step F 擴充至 `<= 48`、等級 `1–5`、設備階級上限、`money <= totalEarned + 100` 數值守恆與最短 3 秒寫入節流）
