@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaWealth 3D — 背景 3D 橘貓行為預覽 Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #cfe8f5;
+      color: #f4fbff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", "PingFang HK", sans-serif;
+      user-select: none;
+    }
+    #canvas-host { position: fixed; inset: 0; }
+    .panel {
+      position: fixed;
+      z-index: 20;
+      padding: 10px 14px;
+      background: rgba(12, 28, 46, 0.78);
+      border: 1px solid rgba(255, 214, 150, 0.34);
+      border-radius: 14px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 24px rgba(0, 12, 26, 0.28);
+    }
+    #top-bar {
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .title { font-size: 15px; font-weight: 700; color: #fff4df; }
+    .sub { font-size: 12px; color: #ffd9a8; margin-top: 2px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button.pill {
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(24, 52, 82, 0.72);
+      color: #e6f6ff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    button.pill:hover { background: rgba(45, 96, 146, 0.9); border-color: rgba(255, 216, 154, 0.6); }
+    button.pill.active {
+      background: linear-gradient(135deg, #f3953c, #d96b27);
+      border-color: #ffe3b8;
+      color: #ffffff;
+    }
+    #bottom-bar {
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    #status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(255, 198, 120, 0.16);
+      border: 1px solid rgba(255, 210, 140, 0.45);
+      color: #ffe2b3;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    #zzz-bubble {
+      position: fixed;
+      z-index: 15;
+      pointer-events: none;
+      font-size: 20px;
+      font-weight: 800;
+      color: #fff6dc;
+      text-shadow: 0 2px 8px rgba(15, 25, 45, 0.65);
+      opacity: 0;
+      transform: translate(-50%, -50%);
+      transition: opacity 0.25s ease;
+    }
+    body.clean #top-bar,
+    body.clean #bottom-bar { display: none; }
+  </style>
+</head>
+<body>
+  <div id="canvas-host"></div>
+  <div id="zzz-bubble">Zzz... 💤</div>
+
+  <header class="panel" id="top-bar">
+    <div>
+      <div class="title">🐱 AquaWealth 3D — 背景 3D 橘貓行為預覽 Demo</div>
+      <div class="sub">左鍵拖曳 360° 旋轉・滾輪縮放｜可任佢「隨機自然行為」或下面揀動作即試（未改動正式遊戲）</div>
+    </div>
+    <div class="btn-row">
+      <button class="pill active" id="btn-cam-all" type="button">🏠 全景舞台</button>
+      <button class="pill" id="btn-cam-face" type="button">🐱 近睇毛髮／貓臉</button>
+      <button class="pill" id="btn-cam-rim" type="button">💧 缸頂撈水視角</button>
+      <button class="pill" id="btn-pause" type="button">暫停</button>
+    </div>
+  </header>
+
+  <footer class="panel" id="bottom-bar">
+    <div id="status-badge">狀態：隨機自然模式</div>
+    <div class="btn-row" id="action-buttons"></div>
+  </footer>
+
+  <script src="./demo-orange-cat-bundle.js"></script>
+</body>
+</html>

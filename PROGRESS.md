@@ -64,6 +64,9 @@
   - 於 `src/state.js`、`src/fishpedia.js`、`src/i18n.js` 新增 `betta`（`$120`／基礎 `$7`）及 `puffer`（`$200`／基礎 `$12`），集齊魚種成就更新為 8 種，並同步更新 `firestore.rules`
   - 於 `src/fish.js` 實作鬥魚真 3D 雙層流體波浪半月尾／背／臀／腹飄帶（預配置 `Float32Array`、零每幀分配）與雞泡魚深墨綠斑紋＋搞笑門牙嘴臉＋雙色超長尖刺及模式 B 狀態機（脹 5 秒＋冷卻 20 秒，純娛樂防刷錢）
   - 於 `src/audio.js` 與 `src/main.js` 加入雞泡魚發脹／縮氣音效、氣泡特效及非查看模式下點擊觸發發脹互動
+- [ ] **第 14 步（進行中 WIP — 背景 3D 橘貓預覽 Demo）**：
+  - 已建立獨立預覽頁 `demo-orange-cat.html`、`demo-orange-cat.src.js`、`demo-orange-cat-bundle.js`（未改動正式遊戲檔案），實作 4,200+ 筆觸虎斑毛髮＋`sheen`、7 種隨機自然行為（慢慢行、望魚缸、拍玻璃、伸懶腰、反肚皮瞓覺、跳落／跳上檯、側架輕點水面撈魚與水波紋）
+  - 待下一步：微調橘貓細節後正式併入 `src/room.js`（並於流暢省電模式停用 `sheen` 維持 60 FPS）及清理預覽檔
 
 ---
 
