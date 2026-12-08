@@ -16,12 +16,12 @@ An interactive 3D Three.js aquarium game where you feed sculpted 3D fish, collec
 ## Controls
 - **Left-Click inside tank**: Drop food pellets (unlimited & free; fish actively chase food when fullness `< 50%`)
 - **Click coins / gems**: Collect money (`$` coins & radiant gems)
-- **🔍 Fish Info (Toggle)**: Turn ON to inspect any fish's stats/glow ring or sell it (price grows with age, capped at 20% of buy price); keep OFF to avoid accidental clicks while feeding
+- **🔍 Fish Info (Toggle)**: Turn ON to inspect any fish's stats/glow ring or sell it (price grows with age, capped at 20% of buy price); keep OFF to feed fish or **poke Green Spotted Puffers** directly!
 - **Right-Drag**: Orbit 3D camera
 - **Scroll wheel**: Zoom in / out
 
-## Features (v1.2.6)
-- **6 Sculpted 3D Fish Species (`Lv.1`–`Lv.5`, max 48 fish)**: `Golden Guppy` (`$3` base), `Neon Tetra` (`$5`), `Reef Clownfish` (`$9`), `Royal Angelfish` (`$16`), `Sapphire Discus` (`$27`), and `Golden Arowana` (`$50`) — featuring Option A+B hybrid sculpted silhouettes, procedural scale & gill textures, translucent radial-ray fins, soft rim-light glow, 2-segment smooth tail animation, partial schooling, and calm bottom resting.
+## Features (v1.2.7)
+- **8 Sculpted 3D Fish Species (`Lv.1`–`Lv.5`, max 48 fish)**: `Golden Guppy` (`$3` base), `Neon Tetra` (`$5`), `Siamese Betta` (`$7`, 3D undulating silk-veil fins), `Reef Clownfish` (`$9`), `Green Spotted Puffer` (`$12`, poke to puff nearly 3x with long spines for 5s + 20s cooldown & funny expression), `Royal Angelfish` (`$16`), `Sapphire Discus` (`$27`), and `Golden Arowana` (`$50`) — featuring Option A+B hybrid sculpted silhouettes, procedural scale & gill textures, translucent radial-ray fins, soft rim-light glow, partial schooling, and calm bottom resting.
 - **Fishpedia & Achievements (`📖`)**: Pokémon-style black silhouettes before discovery, species stories, likes, wild habitat descriptions, a 2D world habitat map, and 10 one-time coin reward achievements.
 - **6 Visible 3D Tank Equipment Upgrades**: `Bubble Filter & Air Stone`, `Coral Reef & Kelp Forest`, `Full-Spectrum LED Hood`, `Sunken Treasure Chest` (launches bonus coins outward onto clear sand), `Robo-Hermit Collector` (6-legged smart collector with obstacle avoidance & anti-stuck guard), and `Thermal Glass Heater`.
 - **2 Food & Care Upgrades**: Upgrade Food Quality and Multi-Pellet Drop per click.
@@ -47,13 +47,13 @@ An interactive 3D Three.js aquarium game where you feed sculpted 3D fish, collec
 ### 操作方法
 * **滑鼠左鍵點擊魚缸水內**：投放魚糧（免費無限；魚兒飽食度低於 `50%` 會主動游上來搶食）
 * **滑鼠左鍵點擊金幣 / 寶石**：收集金錢
-* **🔍 查看魚隻開關**：開啟後點擊魚隻會亮起選取光環，可檢視狀態或賣魚（魚齡愈高賣價愈高，最高達買入價 20%）；平時關閉可避免餵魚時誤觸
+* **🔍 查看魚隻開關**：開啟後點擊魚隻會亮起選取光環，可檢視狀態或賣魚（魚齡愈高賣價愈高，最高達買入價 20%）；平時關閉可放心餵魚及**直接篤雞泡魚互動**
 * **滑鼠右鍵按住拖曳**：360° 旋轉 3D 魚缸視角
 * **滑鼠滾輪**：放大 / 縮小視角
 
-### 遊戲特色與玩法（v1.2.6）
-1. **全新 A+B 混合 3D 雕塑魚群（魚缸上限 48 條）**：
-   * 6 種魚類：黃金孔雀魚（`$3`）、霓虹燈魚（`$5`）、珊瑚小丑魚（`$9`）、皇家神仙魚（`$16`）、藍寶石七彩神仙（`$27`）、黃金龍魚（`$50`）。
+### 遊戲特色與玩法（v1.2.7）
+1. **全新 A+B 混合 3D 雕塑魚群（共 8 個品種・魚缸上限 48 條）**：
+   * 8 種魚類：黃金孔雀魚（`$3`）、霓虹燈魚（`$5`）、**暹羅鬥魚（`$7`，真 3D 雙層流體絲綢半月長尾）**、珊瑚小丑魚（`$9`）、**雞泡魚／綠斑河豚（`$12`，平時細細呆萌露門牙，點擊「啵」一聲脹大近 3 倍出長刺 5 秒＋20 秒冷卻）**、皇家神仙魚（`$16`）、藍寶石七彩神仙（`$27`）、黃金龍魚（`$50`）。
    * 每種魚均具備流線雕塑身形、256×256 微鱗片漸層與鰓蓋細節、128×128 透光放射線魚鰭、柔和外輪廓光、兩段式擺尾、部分同種群游及缸底休息行為；進食升級（最高 `Lv.5`）可令體型長大並提升 **+25%** 掉錢價值。
 2. **寶可夢風格魚類圖鑑 & 成就系統（`📖`）**：
    * 未擁有前以黑色剪影隱藏，解鎖後可閱覽小故事、喜好與 2D 世界棲息地地圖；另有 10 項一次性金幣獎勵成就。

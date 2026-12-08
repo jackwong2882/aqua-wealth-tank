@@ -1111,7 +1111,11 @@ class FishTankGame {
       const fishHits = this.raycaster.intersectObjects(fishHitboxes, false);
       this.container.classList.toggle('hover-coin', fishHits.length > 0);
     } else {
-      this.container.classList.remove('hover-coin');
+      const pufferHitboxes = this.fishEntities
+        .filter((f) => f.speciesId === 'puffer' && f.hitbox)
+        .map((f) => f.hitbox);
+      const pufferHits = pufferHitboxes.length > 0 ? this.raycaster.intersectObjects(pufferHitboxes, false) : [];
+      this.container.classList.toggle('hover-coin', pufferHits.length > 0);
     }
 
     this.magnetTargetWorld = null;
@@ -1131,7 +1135,7 @@ class FishTankGame {
       }
     }
 
-    // 2. Only inspect fish when Fish Info mode is toggled ON
+    // 2. Inspect fish when Fish Info mode is toggled ON
     if (this.inspectMode) {
       const fishHitboxes = this.fishEntities.map((f) => f.hitbox).filter(Boolean);
       const fishHits = this.raycaster.intersectObjects(fishHitboxes, false);
@@ -1142,9 +1146,39 @@ class FishTankGame {
           return;
         }
       }
+    } else {
+      // 3. Fun interaction: poking a pufferfish puffs it up (Mode B: 5s + 20s cooldown, zero money)
+      const pufferHitboxes = this.fishEntities
+        .filter((f) => f.speciesId === 'puffer' && f.hitbox)
+        .map((f) => f.hitbox);
+      if (pufferHitboxes.length > 0) {
+        const pufferHits = this.raycaster.intersectObjects(pufferHitboxes, false);
+        if (pufferHits.length > 0) {
+          const fish = pufferHits[0].object.userData.fishRef;
+          const res = fish ? fish.triggerPufferPoke() : null;
+          if (res) {
+            if (res.status === 'inflated') {
+              sound.playPufferInflate();
+              for (let i = 0; i < 6; i++) {
+                this.tank.spawnBubble(
+                  fish.position.x + (Math.random() - 0.5) * 0.7,
+                  fish.position.y + (Math.random() - 0.5) * 0.4,
+                  fish.position.z + (Math.random() - 0.5) * 0.5,
+                  0.5,
+                  1.2
+                );
+              }
+              this._spawnFloatingText(fish.position, '🐡!', 'info');
+            } else if (res.status === 'cooldown') {
+              this._spawnFloatingText(fish.position, `😤 ${res.remaining}s`, 'info');
+            }
+            return;
+          }
+        }
+      }
     }
 
-    // 3. Otherwise drop food pellets at the clicked 3D tank location
+    // 4. Otherwise drop food pellets at the clicked 3D tank location
     const dropPos = this._getTankClickWorldPoint();
     if (dropPos) {
       this.dropFoodAt(dropPos, getPelletsPerClick(this.state));
@@ -1360,6 +1394,18 @@ class FishTankGame {
           this._spawnFloatingText(f.position, `Lv.${f.level}!`, 'info');
           this.items.spawnBurst(f.position, 0x38e2ff, 10);
           this._checkAchievements();
+        },
+        onPufferDeflate: (f) => {
+          sound.playPufferDeflate();
+          for (let i = 0; i < 6; i++) {
+            this.tank.spawnBubble(
+              f.position.x + (Math.random() - 0.5) * 0.7,
+              f.position.y + (Math.random() - 0.5) * 0.4,
+              f.position.z + (Math.random() - 0.5) * 0.5,
+              0.5,
+              1.2
+            );
+          }
         },
       });
     }

@@ -7,8 +7,8 @@
 
 ## 1. 最新狀態總覽
 - **最後更新日期**：2026-12-08
-- **目前主線功能**：v1.2.6 — A+B 混合微調版 3D 雕塑魚模型、設定彈窗即時 FPS 監測、IFC 81 樓日間維港海景與經濟平衡
-- **目前階段**：已完成實作、驗證並成功部署至 GitHub Pages（`main` 已推送至 `c8d8a6a`，同步 `firestore.rules` 相容架構）
+- **目前主線功能**：v1.2.7 — 新增「暹羅鬥魚」（3D 雙層流體絲綢長尾）及「雞泡魚」（深墨綠斑點＋門牙搞笑臉＋點擊發脹 5 秒／冷卻 20 秒互動）
+- **目前階段**：已完成實作與本機打包驗證（`firestore.rules` 已擴充至 8 個魚種，需於 Firebase Console 貼上發布新版規則）
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
   - **登入與資料庫**：Firebase Authentication（Google Sign-In，`prompt: 'select_account'` 彈窗揀帳號）+ Cloud Firestore（Hong Kong / `asia-east2`）
@@ -25,7 +25,7 @@
 - [x] **Step C — 啟用 Authentication → Google 登入**：已啟用 Google Sign-in
 - [x] **Step D — 確認授權網域拼寫（Authorized domains）**：`localhost` 及 **`jackwong2882.github.io`** 均已加入
 - [x] **Step E — 建立 Cloud Firestore 資料庫**：已於香港區域建立資料庫
-- [x] **Step F — 發布 Firestore 安全規則**：已於 Firebase Console → Firestore → Rules 貼上並發布新版 `firestore.rules`（已擴充至 48 條魚、`ageSec`、`discoveredSpecies`、`achievements`）
+- [ ] **Step F — 發布新版 Firestore 安全規則（已更新至 8 魚種）**：之前 6 魚種規則曾發布，v1.2.7 已於 `firestore.rules` 加入 `'betta'`、`'puffer'` 並將 `discoveredSpecies.size()` 上限由 6 升至 8，請登入 Firebase Console → Firestore → Rules 貼上並發布新版 `firestore.rules`
 - [ ] **Step G（建議）— API Key 網域白名單**：於 Google Cloud Credentials 為前端 Web API Key 加入 HTTP Referrer 限制（`localhost` 與 `https://jackwong2882.github.io/*`）
 
 ---
@@ -60,6 +60,10 @@
 - [x] **第 12 步（v1.2.5–v1.2.6 設定彈窗即時 FPS 監測與啟動防護）**：
   - 於 `⚙️` 設定彈窗加入每 400 ms 節流採樣之即時 FPS / 幀耗時（ms）及三色穩定度標籤（僅在設定開啟時更新 `textContent`，支援英／繁中）
   - 修正 `src/main.js` 內 FPS 欄位初始化順序並加上 `Number.isFinite` 防護，同步將 `index.html` 資源版本更新至 `?v=1.2.6`
+- [x] **第 13 步（v1.2.7 新增暹羅鬥魚與互動雞泡魚）**：
+  - 於 `src/state.js`、`src/fishpedia.js`、`src/i18n.js` 新增 `betta`（`$120`／基礎 `$7`）及 `puffer`（`$200`／基礎 `$12`），集齊魚種成就更新為 8 種，並同步更新 `firestore.rules`
+  - 於 `src/fish.js` 實作鬥魚真 3D 雙層流體波浪半月尾／背／臀／腹飄帶（預配置 `Float32Array`、零每幀分配）與雞泡魚深墨綠斑紋＋搞笑門牙嘴臉＋雙色超長尖刺及模式 B 狀態機（脹 5 秒＋冷卻 20 秒，純娛樂防刷錢）
+  - 於 `src/audio.js` 與 `src/main.js` 加入雞泡魚發脹／縮氣音效、氣泡特效及非查看模式下點擊觸發發脹互動
 
 ---
 

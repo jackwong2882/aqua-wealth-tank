@@ -46,7 +46,7 @@ service cloud.firestore {
       return fish is map
         && fish.keys().hasOnly(['id', 'species', 'level', 'xp', 'ageSec'])
         && fish.id is string && fish.id.size() >= 1 && fish.id.size() <= 32
-        && fish.species in ['guppy', 'tetra', 'clownfish', 'angelfish', 'discus', 'arowana']
+        && fish.species in ['guppy', 'tetra', 'betta', 'clownfish', 'puffer', 'angelfish', 'discus', 'arowana']
         && isValidIntRange(fish.level, 1, 5)
         && isValidIntRange(fish.xp, 0, 100)
         && (!('ageSec' in fish) || isValidIntRange(fish.ageSec, 0, 100000000));
@@ -77,7 +77,7 @@ service cloud.firestore {
         && isValidFishItem(data.fish[0])
         && isValidEquipment(data.equipment)
         && isValidUpgrades(data.upgrades)
-        && (!('discoveredSpecies' in data) || (data.discoveredSpecies is list && data.discoveredSpecies.size() <= 6))
+        && (!('discoveredSpecies' in data) || (data.discoveredSpecies is list && data.discoveredSpecies.size() <= 8))
         && (!('achievements' in data) || (data.achievements is list && data.achievements.size() <= 20))
         && data.lightMode in ['daylight', 'sunset', 'abyss']
         && data.muted is bool

@@ -50,6 +50,11 @@ function buildSpeciesArtSvg(speciesId) {
   // Tail fin
   if (speciesId === 'guppy') {
     svg.appendChild(svgEl('path', { d: 'M36,45 L10,22 Q16,45 10,68 Z', fill: finHex }));
+  } else if (speciesId === 'betta') {
+    svg.appendChild(svgEl('path', { d: 'M38,45 L6,12 Q18,45 6,78 Z', fill: finHex, opacity: 0.9 }));
+    svg.appendChild(svgEl('path', { d: 'M38,45 L12,20 Q20,45 12,70 Z', fill: accentHex, opacity: 0.42 }));
+  } else if (speciesId === 'puffer') {
+    svg.appendChild(svgEl('path', { d: 'M36,45 L20,34 L20,56 Z', fill: finHex }));
   } else if (speciesId === 'arowana') {
     svg.appendChild(svgEl('path', { d: 'M32,45 L8,30 L16,45 L8,60 Z', fill: finHex }));
   } else {
@@ -60,6 +65,11 @@ function buildSpeciesArtSvg(speciesId) {
   if (speciesId === 'angelfish') {
     svg.appendChild(svgEl('path', { d: 'M46,28 L60,6 L74,28 Z', fill: finHex }));
     svg.appendChild(svgEl('path', { d: 'M46,62 L60,84 L74,62 Z', fill: finHex }));
+  } else if (speciesId === 'betta') {
+    svg.appendChild(svgEl('path', { d: 'M38,32 Q50,8 70,28 Z', fill: finHex, opacity: 0.9 }));
+    svg.appendChild(svgEl('path', { d: 'M34,58 Q50,84 72,62 Z', fill: finHex, opacity: 0.9 }));
+  } else if (speciesId === 'puffer') {
+    svg.appendChild(svgEl('path', { d: 'M40,26 Q48,14 58,24 Z', fill: finHex }));
   } else {
     svg.appendChild(svgEl('path', { d: 'M48,28 Q62,12 76,28 Z', fill: finHex }));
   }
@@ -67,6 +77,8 @@ function buildSpeciesArtSvg(speciesId) {
   // Body shape
   if (speciesId === 'angelfish' || speciesId === 'discus') {
     svg.appendChild(svgEl('ellipse', { cx: 64, cy: 45, rx: 28, ry: 27, fill: bodyHex }));
+  } else if (speciesId === 'puffer') {
+    svg.appendChild(svgEl('ellipse', { cx: 62, cy: 45, rx: 28, ry: 25, fill: bodyHex }));
   } else if (speciesId === 'arowana') {
     svg.appendChild(svgEl('ellipse', { cx: 64, cy: 45, rx: 38, ry: 17, fill: bodyHex }));
   } else {
@@ -79,6 +91,17 @@ function buildSpeciesArtSvg(speciesId) {
     svg.appendChild(svgEl('rect', { x: 69, y: 25, width: 6, height: 40, rx: 3, fill: finHex, opacity: 0.9 }));
   } else if (speciesId === 'tetra') {
     svg.appendChild(svgEl('rect', { x: 40, y: 40, width: 46, height: 6, rx: 3, fill: '#3bf8ff' }));
+  } else if (speciesId === 'puffer') {
+    svg.appendChild(svgEl('ellipse', { cx: 64, cy: 58, rx: 22, ry: 10, fill: accentHex, opacity: 0.85 }));
+    [
+      [48, 34, 3.2],
+      [58, 28, 3.8],
+      [66, 36, 3.0],
+      [52, 43, 2.6],
+      [72, 30, 3.2],
+    ].forEach(([sx, sy, sr]) => {
+      svg.appendChild(svgEl('circle', { cx: sx, cy: sy, r: sr, fill: '#121810', opacity: 0.9 }));
+    });
   } else {
     svg.appendChild(svgEl('ellipse', { cx: 66, cy: 54, rx: 18, ry: 8, fill: accentHex, opacity: 0.55 }));
   }

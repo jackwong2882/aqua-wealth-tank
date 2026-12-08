@@ -456,6 +456,43 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.16);
   }
+
+  // Pufferfish playful "boing-pop!" inflation SFX
+  playPufferInflate() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(175, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.16);
+    osc.frequency.exponentialRampToValueAtTime(410, now + 0.25);
+    gain.gain.setValueAtTime(this._gain(0.11), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.27);
+  }
+
+  // Pufferfish comical "pffft-bloop" deflation SFX
+  playPufferDeflate() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(460, now);
+    osc.frequency.exponentialRampToValueAtTime(150, now + 0.22);
+    gain.gain.setValueAtTime(this._gain(0.08), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.24);
+  }
 }
 
 export const sound = new SoundEngine();
