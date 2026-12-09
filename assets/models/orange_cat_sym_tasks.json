@@ -1,0 +1,9 @@
+{
+  "genTaskId": "b58e5afa-0a5b-4f2c-b401-8a56c1787701",
+  "prompt": "Strictly bilaterally symmetrical 3D game asset of a cute fluffy orange tabby housecat standing on all four paws, head and emerald-green eyes facing straight forward aligned with the spine, straight neck, horizontal straight back, four straight separated feline legs with white paws flat on ground and clear empty space under belly, fluffy striped tail extending gently backward horizontally behind the body, warm ginger mackerel tabby fur, white chest, pink nose, white whiskers, stylized Pixar 3D character, clean topology, soft PBR fur",
+  "negativePrompt": "turned head, looking sideways, tilted head, twisted neck, vertical curled tail, sitting, crouched, bipedal, standing on two legs, upright human pose, curled up, tucked legs, merged legs, distorted limbs",
+  "model": "v3.1-20260211",
+  "faceLimit": 12000,
+  "textureQuality": "standard",
+  "updatedAt": "2026-12-09T14:24:41.405Z"
+}

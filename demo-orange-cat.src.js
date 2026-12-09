@@ -1,10 +1,16 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 // ---------- URL Params (for automated verification shots & clean captures) ----------
 const params = new URLSearchParams(window.location.search);
 const initStateParam = params.get('state') || '';
 const initFocusParam = params.get('focus') || 'all';
+const debugBlinkParam = params.get('blink');
+const debugEarParam = params.get('ear');
+const walkPhaseParam = params.get('walkPhase');
+let modelMode = params.get('model') === 'old' ? 'old' : 'tripo';
 let paused = params.get('static') === '1';
 if (params.get('clean') === '1') document.body.classList.add('clean');
 
@@ -23,6 +29,10 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 host.appendChild(renderer.domElement);
+
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.65;
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -786,6 +796,500 @@ scene.add(cat.catRoot);
 cat.catRoot.position.set(1.5, 0, 0.3);
 cat.catRoot.rotation.y = -Math.PI * 0.42;
 
+// ---------- Tripo AI Static PBR GLB Cat (Step 1) ----------
+const tripoCatRoot = new THREE.Group();
+tripoCatRoot.position.set(1.95, 0, 0.35);
+tripoCatRoot.rotation.y = -0.75;
+scene.add(tripoCatRoot);
+
+let tripoCatLoaded = false;
+let tripoLoadFailed = false;
+let tripoTriCount = 0;
+let tripoBoneCount = 0;
+let tripoBones = null; // 17-bone anatomical feline skeleton
+let tripoCatScale = 1.12;
+let tripoState = initStateParam || 'watch';
+let tripoStateTimer = 5.5;
+let tripoTargetX = 2.65;
+let tripoTargetZ = 0.45;
+let tripoLoc = 'desk'; // 'desk' | 'floor' | 'perch'
+let tripoJumpPhase = 'none';
+let tripoJumpProg = 0;
+let tripoJumpFromX = 1.95;
+let tripoJumpFromY = 0;
+let tripoJumpFromZ = 0.35;
+let tripoStateClock = 0;
+let tripoDipRippleTimer = 0;
+
+// Pre-allocated uniforms & micro-animation state for Tripo GLB (zero per-frame allocs)
+const tripoUniforms = {
+  uTime: { value: 0 },
+  uBlink: { value: 0 },
+  uEarL: { value: new THREE.Vector2(0, 0) },
+  uEarR: { value: new THREE.Vector2(0, 0) },
+  uWhiskerAmp: { value: 1.0 },
+};
+
+let tripoBlinkTimer = 2.6;
+let tripoBlinkPhase = 0; // 0=idle, >0 active blink elapsed
+let tripoDoubleBlinkQueued = false;
+
+let tripoEarTimer = 2.1;
+let tripoEarActive = false;
+let tripoEarPhase = 0;
+let tripoEarMode = 0; // 0=left, 1=right, 2=alternating both
+
+function clamp01(v) {
+  return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+function smoothstepJS(edge0, edge1, x) {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
+function setupTripoFacialRig(mesh) {
+  const geom = mesh.geometry;
+  if (!geom || !geom.attributes?.position) return;
+
+  const pos = geom.attributes.position;
+  const count = pos.count;
+  const earWeights = new Float32Array(count * 2);
+  const whiskerInfo = new Float32Array(count * 3);
+
+  for (let i = 0; i < count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+
+    let wL = 0;
+    let wR = 0;
+    if (x > 0.16 && y > 0.76) {
+      const wY = smoothstepJS(0.765, 0.875, y);
+      if (z < -0.02) {
+        const wSide = smoothstepJS(-0.02, -0.06, z);
+        wL = wY * wY * wSide;
+      } else if (z > 0.02) {
+        const wSide = smoothstepJS(0.02, 0.06, z);
+        wR = wY * wY * wSide;
+      }
+    }
+    earWeights[i * 2] = wL;
+    earWeights[i * 2 + 1] = wR;
+
+    // Protruding whisker strands on cheeks (x > 0.30, y in [0.53, 0.66], |z| > 0.16)
+    let wWhisker = 0;
+    const absZ = Math.abs(z);
+    if (x > 0.30 && y > 0.53 && y < 0.66 && absZ > 0.155) {
+      const wY = smoothstepJS(0.53, 0.56, y) * (1 - smoothstepJS(0.635, 0.66, y));
+      const tLen = clamp01((absZ - 0.155) / 0.095);
+      wWhisker = wY * tLen * tLen;
+    }
+    whiskerInfo[i * 3] = wWhisker;
+    whiskerInfo[i * 3 + 1] = z < 0 ? -1 : 1;
+    whiskerInfo[i * 3 + 2] = y * 52.0;
+  }
+
+  geom.setAttribute('aEarWeight', new THREE.BufferAttribute(earWeights, 2));
+  geom.setAttribute('aWhiskerInfo', new THREE.BufferAttribute(whiskerInfo, 3));
+
+  const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  for (let i = 0; i < mats.length; i++) {
+    const mat = mats[i];
+    if (!mat) continue;
+    mat.customProgramCacheKey = () => 'tripo-sym-cat-micro-anim-v4';
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = tripoUniforms.uTime;
+      shader.uniforms.uBlink = tripoUniforms.uBlink;
+      shader.uniforms.uEarL = tripoUniforms.uEarL;
+      shader.uniforms.uEarR = tripoUniforms.uEarR;
+      shader.uniforms.uWhiskerAmp = tripoUniforms.uWhiskerAmp;
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+attribute vec2 aEarWeight;
+attribute vec3 aWhiskerInfo;
+uniform float uTime;
+uniform vec2 uEarL;
+uniform vec2 uEarR;
+uniform float uWhiskerAmp;
+varying vec3 vCatLocalPos;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+vCatLocalPos = position;
+if (aEarWeight.x > 0.001) {
+  vec3 pL = vec3(0.27, 0.78, -0.09);
+  vec3 relL = transformed - pL;
+  float aRollL = uEarL.x * aEarWeight.x;
+  float cRL = cos(aRollL), sRL = sin(aRollL);
+  relL.yz = vec2(relL.y * cRL - relL.z * sRL, relL.y * sRL + relL.z * cRL);
+  float aPitchL = uEarL.y * aEarWeight.x;
+  float cPL = cos(aPitchL), sPL = sin(aPitchL);
+  relL.xy = vec2(relL.x * cPL - relL.y * sPL, relL.x * sPL + relL.y * cPL);
+  transformed = pL + relL;
+}
+if (aEarWeight.y > 0.001) {
+  vec3 pR = vec3(0.28, 0.78, 0.11);
+  vec3 relR = transformed - pR;
+  float aRollR = uEarR.x * aEarWeight.y;
+  float cRR = cos(aRollR), sRR = sin(aRollR);
+  relR.yz = vec2(relR.y * cRR - relR.z * sRR, relR.y * sRR + relR.z * cRR);
+  float aPitchR = uEarR.y * aEarWeight.y;
+  float cPR = cos(aPitchR), sPR = sin(aPitchR);
+  relR.xy = vec2(relR.x * cPR - relR.y * sPR, relR.x * sPR + relR.y * cPR);
+  transformed = pR + relR;
+}
+if (aWhiskerInfo.x > 0.001) {
+  float phase = aWhiskerInfo.z + aWhiskerInfo.y * 1.1;
+  float waveY = sin(uTime * 3.4 + phase) * 0.011 + sin(uTime * 6.2 - phase * 1.4) * 0.0045;
+  float waveX = cos(uTime * 2.7 + phase * 0.8) * 0.007;
+  transformed.y += waveY * aWhiskerInfo.x * uWhiskerAmp;
+  transformed.x += waveX * aWhiskerInfo.x * uWhiskerAmp;
+}`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+uniform float uBlink;
+varying vec3 vCatLocalPos;`
+        )
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLocalPos.y < 0.76) {
+  vec3 eyeRight = vec3(0.146, 0.0, 0.989);
+  vec3 dL3 = vCatLocalPos - vec3(0.385, 0.699, -0.064);
+  vec3 dR3 = vCatLocalPos - vec3(0.408, 0.699, 0.092);
+  vec2 dL = vec2(dL3.y / 0.036, dot(dL3, eyeRight) / 0.040);
+  vec2 dR = vec2(dR3.y / 0.036, dot(dR3, eyeRight) / 0.040);
+  float rL2 = dot(dL, dL);
+  float rR2 = dot(dR, dR);
+  vec2 dEye = rL2 < rR2 ? dL : dR;
+  float r2 = min(rL2, rR2);
+  if (r2 < 1.18) {
+    float eyeMask = 1.0 - smoothstep(0.88, 1.14, sqrt(r2));
+    float ny = dEye.x;
+    float nz = dEye.y;
+    float curve = -0.20 * (1.0 - nz * nz) * smoothstep(0.15, 0.95, uBlink);
+    float lidEdge = mix(1.08, -0.78, uBlink) + curve;
+    float aboveLid = smoothstep(lidEdge - 0.06, lidEdge + 0.08, ny);
+    float creaseShade = mix(0.76, 1.0, smoothstep(lidEdge, lidEdge + 0.48, ny));
+    vec3 lidCol = vec3(0.80, 0.30, 0.06) * creaseShade;
+    diffuseColor.rgb = mix(diffuseColor.rgb, lidCol, aboveLid * eyeMask);
+    float lash = exp(-pow((ny - lidEdge) / 0.14, 2.0)) * smoothstep(0.06, 0.28, uBlink) * (1.0 - smoothstep(0.78, 1.04, abs(nz)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.12, 0.04, 0.015), lash * eyeMask * 0.96);
+  }
+}`
+        );
+    };
+    mat.needsUpdate = true;
+  }
+}
+
+function buildAnatomicalQuadCat(gltf) {
+  let srcMesh = null;
+  gltf.scene.traverse((obj) => {
+    if (!srcMesh && obj.isMesh) srcMesh = obj;
+  });
+  if (!srcMesh) {
+    throw new Error('No mesh found in orange_cat_sym_raw.glb');
+  }
+
+  const geom = srcMesh.geometry.clone();
+  geom.computeBoundingBox();
+  geom.translate(0, -geom.boundingBox.min.y, -0.035);
+  geom.computeBoundingBox();
+  geom.computeVertexNormals();
+
+  const BONE_COUNT = 19;
+  const pos = geom.attributes.position;
+  const count = pos.count;
+
+  // Weld duplicate UV-seam vertices so Laplacian weight smoothing crosses UV seams cleanly
+  const keyToWeld = new Map();
+  const vertToWeld = new Int32Array(count);
+  let weldCount = 0;
+  for (let i = 0; i < count; i++) {
+    const k = `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+    let wid = keyToWeld.get(k);
+    if (wid === undefined) {
+      wid = weldCount++;
+      keyToWeld.set(k, wid);
+    }
+    vertToWeld[i] = wid;
+  }
+
+  let curW = new Float32Array(weldCount * BONE_COUNT);
+  const weldIsLowerPaw = new Uint8Array(weldCount);
+  const weldFilled = new Uint8Array(weldCount);
+
+  // 19-Bone Anatomical Feline Skeleton with true midline split (zMidFront=0.030, zMidBack=0.032)
+  for (let i = 0; i < count; i++) {
+    const wid = vertToWeld[i];
+    if (weldFilled[wid]) continue;
+    weldFilled[wid] = 1;
+
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const base = wid * BONE_COUNT;
+
+    if (x > 0.10 && x < 0.37 && y < 0.34) {
+      const zMidFront = 0.030;
+      const isLeft = z < zMidFront;
+      const dMid = Math.abs(z - zMidFront);
+      const archThreshold = 0.008 + smoothstepJS(0.125, 0.22, y) * 0.042;
+      const midFade = smoothstepJS(archThreshold, archThreshold + 0.028, dMid);
+      const legMask = smoothstepJS(0.34, 0.22, y) * smoothstepJS(0.10, 0.16, x) * midFade;
+      if (y < 0.095 && dMid > 0.025) weldIsLowerPaw[wid] = 1;
+
+      const bUp = isLeft ? 4 : 7;
+      const bLo = bUp + 1;
+      const bPw = bUp + 2;
+      const wPaw = smoothstepJS(0.085, 0.035, y);
+      const wLo = smoothstepJS(0.215, 0.130, y) * (1 - wPaw);
+      const wUp = Math.max(0, 1 - wLo - wPaw);
+      curW[base + 1] = 1 - legMask;
+      curW[base + bUp] = legMask * wUp;
+      curW[base + bLo] = legMask * wLo;
+      curW[base + bPw] = legMask * wPaw;
+    } else if (x < 0.03 && x > -0.26 && y < 0.34) {
+      const zMidBack = 0.032;
+      const isLeft = z < zMidBack;
+      const dMid = Math.abs(z - zMidBack);
+      const archThreshold = 0.012 + smoothstepJS(0.085, 0.19, y) * 0.048;
+      const midFade = smoothstepJS(archThreshold, archThreshold + 0.032, dMid);
+      const legMask = smoothstepJS(0.34, 0.22, y) * smoothstepJS(0.03, -0.04, x) * midFade;
+      if (y < 0.095 && dMid > 0.025) weldIsLowerPaw[wid] = 1;
+
+      const bUp = isLeft ? 11 : 14;
+      const bLo = bUp + 1;
+      const bPw = bUp + 2;
+      const wPaw = smoothstepJS(0.085, 0.035, y);
+      const wLo = smoothstepJS(0.220, 0.135, y) * (1 - wPaw);
+      const wUp = Math.max(0, 1 - wLo - wPaw);
+      curW[base + 10] = 1 - legMask;
+      curW[base + bUp] = legMask * wUp;
+      curW[base + bLo] = legMask * wLo;
+      curW[base + bPw] = legMask * wPaw;
+    } else if (x < -0.21 && y > 0.23) {
+      const tMask = smoothstepJS(-0.21, -0.29, x);
+      const wT1 = smoothstepJS(-0.34, -0.44, x);
+      const wT0 = 1 - wT1;
+      curW[base + 10] = 1 - tMask;
+      curW[base + 17] = tMask * wT0;
+      curW[base + 18] = tMask * wT1;
+    } else if (x > 0.18 && y > 0.44) {
+      const nMask = smoothstepJS(0.44, 0.54, y) * smoothstepJS(0.18, 0.24, x);
+      const hMask = smoothstepJS(0.54, 0.64, y);
+      curW[base + 1] = 1 - nMask;
+      curW[base + 2] = nMask * (1 - hMask);
+      curW[base + 3] = nMask * hMask;
+    } else {
+      const wFront = smoothstepJS(-0.08, 0.18, x);
+      const wBack = smoothstepJS(0.08, -0.18, x);
+      const wMid = Math.max(0, 1 - wFront - wBack);
+      curW[base + 0] = wMid;
+      curW[base + 1] = wFront;
+      curW[base + 10] = wBack;
+    }
+  }
+
+  // Build welded triangle adjacency & run 4-pass Laplacian weight smoothing
+  const neighbors = Array.from({ length: weldCount }, () => []);
+  const addEdge = (a, b) => {
+    if (a !== b && !neighbors[a].includes(b)) neighbors[a].push(b);
+  };
+  if (geom.index) {
+    const idxArr = geom.index.array;
+    for (let t = 0; t < idxArr.length; t += 3) {
+      const wa = vertToWeld[idxArr[t]];
+      const wb = vertToWeld[idxArr[t + 1]];
+      const wc = vertToWeld[idxArr[t + 2]];
+      addEdge(wa, wb); addEdge(wb, wa);
+      addEdge(wb, wc); addEdge(wc, wb);
+      addEdge(wc, wa); addEdge(wa, wc);
+    }
+  }
+
+  let nextW = new Float32Array(weldCount * BONE_COUNT);
+  for (let pass = 0; pass < 4; pass++) {
+    for (let w = 0; w < weldCount; w++) {
+      const nb = neighbors[w];
+      const base = w * BONE_COUNT;
+      if (nb.length === 0) {
+        for (let b = 0; b < BONE_COUNT; b++) nextW[base + b] = curW[base + b];
+        continue;
+      }
+      const keepSelf = weldIsLowerPaw[w] ? 0.85 : 0.62;
+      const shareNb = (1.0 - keepSelf) / nb.length;
+      for (let b = 0; b < BONE_COUNT; b++) {
+        let avg = 0;
+        for (let k = 0; k < nb.length; k++) {
+          avg += curW[nb[k] * BONE_COUNT + b];
+        }
+        nextW[base + b] = curW[base + b] * keepSelf + avg * shareNb;
+      }
+    }
+    const tmp = curW;
+    curW = nextW;
+    nextW = tmp;
+  }
+
+  const skinIndices = new Uint16Array(count * 4);
+  const skinWeights = new Float32Array(count * 4);
+  for (let i = 0; i < count; i++) {
+    const wid = vertToWeld[i];
+    const wBase = wid * BONE_COUNT;
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+    let v0 = -1, v1 = -1, v2 = -1, v3 = -1;
+    for (let b = 0; b < BONE_COUNT; b++) {
+      const val = curW[wBase + b];
+      if (val <= 0.0001) continue;
+      if (val > v0) {
+        v3 = v2; b3 = b2;
+        v2 = v1; b2 = b1;
+        v1 = v0; b1 = b0;
+        v0 = val; b0 = b;
+      } else if (val > v1) {
+        v3 = v2; b3 = b2;
+        v2 = v1; b2 = b1;
+        v1 = val; b1 = b;
+      } else if (val > v2) {
+        v3 = v2; b3 = b2;
+        v2 = val; b2 = b;
+      } else if (val > v3) {
+        v3 = val; b3 = b;
+      }
+    }
+    v0 = Math.max(0, v0);
+    v1 = Math.max(0, v1);
+    v2 = Math.max(0, v2);
+    v3 = Math.max(0, v3);
+    const sum = v0 + v1 + v2 + v3 || 1;
+    const base = i * 4;
+    skinIndices[base] = b0;
+    skinIndices[base + 1] = b1;
+    skinIndices[base + 2] = b2;
+    skinIndices[base + 3] = b3;
+    skinWeights[base] = v0 / sum;
+    skinWeights[base + 1] = v1 / sum;
+    skinWeights[base + 2] = v2 / sum;
+    skinWeights[base + 3] = v3 / sum;
+  }
+
+  geom.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+  geom.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+
+  const mat = Array.isArray(srcMesh.material) ? srcMesh.material[0].clone() : srcMesh.material.clone();
+  if ('envMapIntensity' in mat) mat.envMapIntensity = 0.75;
+
+  const bones = [];
+  for (let b = 0; b < BONE_COUNT; b++) bones.push(new THREE.Bone());
+
+  // 0: root
+  bones[0].position.set(0.05, 0.36, 0.0);
+  // 1: spineFront
+  bones[1].position.set(0.12, 0.02, 0.0);
+  bones[0].add(bones[1]);
+  // 2: neck -> 3: head
+  bones[2].position.set(0.11, 0.12, 0.0);
+  bones[3].position.set(0.08, 0.11, 0.0);
+  bones[1].add(bones[2]);
+  bones[2].add(bones[3]);
+  // 4..6: FL (true center z = -0.058)
+  bones[4].position.set(0.09, -0.05, -0.058);
+  bones[5].position.set(0, -0.15, 0);
+  bones[6].position.set(0, -0.12, 0);
+  bones[1].add(bones[4]);
+  bones[4].add(bones[5]);
+  bones[5].add(bones[6]);
+  // 7..9: FR (true center z = +0.106)
+  bones[7].position.set(0.09, -0.05, 0.106);
+  bones[8].position.set(0, -0.15, 0);
+  bones[9].position.set(0, -0.12, 0);
+  bones[1].add(bones[7]);
+  bones[7].add(bones[8]);
+  bones[8].add(bones[9]);
+  // 10: spineBack
+  bones[10].position.set(-0.14, 0.0, 0.0);
+  bones[0].add(bones[10]);
+  // 11..13: BL (true center z = -0.072)
+  bones[11].position.set(-0.06, -0.04, -0.072);
+  bones[12].position.set(0, -0.15, 0);
+  bones[13].position.set(0, -0.12, 0);
+  bones[10].add(bones[11]);
+  bones[11].add(bones[12]);
+  bones[12].add(bones[13]);
+  // 14..16: BR (true center z = +0.142)
+  bones[14].position.set(-0.06, -0.04, 0.142);
+  bones[15].position.set(0, -0.15, 0);
+  bones[16].position.set(0, -0.12, 0);
+  bones[10].add(bones[14]);
+  bones[14].add(bones[15]);
+  bones[15].add(bones[16]);
+  // 17..18: tail
+  bones[17].position.set(-0.16, -0.02, 0.0);
+  bones[18].position.set(-0.12, 0.02, 0.0);
+  bones[10].add(bones[17]);
+  bones[17].add(bones[18]);
+
+  const skinned = new THREE.SkinnedMesh(geom, mat);
+  skinned.add(bones[0]);
+  skinned.bind(new THREE.Skeleton(bones));
+  skinned.frustumCulled = false;
+  skinned.castShadow = true;
+  skinned.receiveShadow = true;
+
+  const size = new THREE.Vector3();
+  geom.boundingBox.getSize(size);
+  const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+  tripoCatScale = 1.24 / maxDim;
+  skinned.scale.setScalar(tripoCatScale);
+
+  tripoTriCount = geom.index ? Math.round(geom.index.count / 3) : Math.round(count / 3);
+  tripoBoneCount = bones.length;
+  tripoBones = bones;
+
+  setupTripoFacialRig(skinned);
+  tripoCatRoot.add(skinned);
+  tripoCatLoaded = true;
+  syncModelVisibility();
+}
+
+function syncModelVisibility() {
+  const showTripo = modelMode === 'tripo' && !tripoLoadFailed;
+  tripoCatRoot.visible = showTripo && tripoCatLoaded;
+  cat.catRoot.visible = !showTripo;
+}
+
+const gltfLoader = new GLTFLoader();
+gltfLoader.load(
+  './assets/models/orange_cat_sym_raw.glb',
+  (gltf) => {
+    try {
+      buildAnatomicalQuadCat(gltf);
+    } catch (err) {
+      console.warn('Failed to build anatomical quad cat:', err);
+      tripoLoadFailed = true;
+      syncModelVisibility();
+    }
+  },
+  undefined,
+  (err) => {
+    console.warn('Failed to load Tripo sym GLB:', err);
+    tripoLoadFailed = true;
+    syncModelVisibility();
+  }
+);
+syncModelVisibility();
+
 // ---------- Lifelike Randomized Behavior Engine ----------
 const ACTIONS = [
   { key: 'auto', label: '🎲 隨機自然模式 (Auto)' },
@@ -793,13 +1297,12 @@ const ACTIONS = [
   { key: 'watch', label: '👀 望魚缸睇魚' },
   { key: 'tap_glass', label: '🐾 拍玻璃逗魚' },
   { key: 'stretch', label: '🧘 伸懶腰' },
-  { key: 'sleep_belly', label: '😴 反肚皮瞓覺' },
   { key: 'jump_off', label: '⬇️ 跳落檯' },
   { key: 'jump_on', label: '⬆️ 跳返上檯' },
   { key: 'dip_paw', label: '💧 輕點水面撈魚' },
 ];
 
-const DESK_POOL = ['walk', 'watch', 'watch', 'tap_glass', 'stretch', 'sleep_belly', 'dip_paw', 'jump_off'];
+const DESK_POOL = ['walk', 'watch', 'watch', 'tap_glass', 'stretch', 'dip_paw', 'jump_off'];
 
 let autoMode = !initStateParam;
 let currentState = initStateParam || 'watch';
@@ -867,15 +1370,6 @@ function enterState(newState, { instant = false } = {}) {
     if (instant) {
       cat.catRoot.position.set(targetX, 0, targetZ);
       cat.catRoot.rotation.y = -Math.PI * 0.38;
-    }
-  } else if (newState === 'sleep_belly') {
-    catLocation = 'desk';
-    targetX = 2.55;
-    targetZ = 0.35;
-    stateTimer = 7.5 + Math.random() * 3.0;
-    if (instant) {
-      cat.catRoot.position.set(targetX, 0, targetZ);
-      cat.catRoot.rotation.y = -Math.PI * 0.25;
     }
   } else if (newState === 'jump_off') {
     catLocation = 'desk';
@@ -968,7 +1462,528 @@ const _pose = {
 const _targetWorld = new THREE.Vector3();
 const _zzzProj = new THREE.Vector3();
 
+function updateTripoMicroAnimations(dt, simT) {
+  tripoUniforms.uTime.value = simT;
+
+  // 1. Natural Eye Blinking (smooth close -> brief hold -> smooth open, occasional double-blink)
+  if (debugBlinkParam !== null) {
+    const val = Number.parseFloat(debugBlinkParam);
+    tripoUniforms.uBlink.value = Number.isFinite(val) ? clamp01(val) : 0;
+  } else if (!paused) {
+    if (tripoBlinkPhase > 0) {
+      tripoBlinkPhase += dt;
+      const tClose = 0.085;
+      const tHold = 0.045;
+      const tOpen = 0.135;
+      const total = tClose + tHold + tOpen;
+      if (tripoBlinkPhase < tClose) {
+        const u = tripoBlinkPhase / tClose;
+        tripoUniforms.uBlink.value = u * u * (3 - 2 * u);
+      } else if (tripoBlinkPhase < tClose + tHold) {
+        tripoUniforms.uBlink.value = 1.0;
+      } else if (tripoBlinkPhase < total) {
+        const u = (tripoBlinkPhase - tClose - tHold) / tOpen;
+        tripoUniforms.uBlink.value = 1.0 - u * u * (3 - 2 * u);
+      } else {
+        tripoUniforms.uBlink.value = 0;
+        if (tripoDoubleBlinkQueued) {
+          tripoDoubleBlinkQueued = false;
+          tripoBlinkPhase = 0.001;
+        } else {
+          tripoBlinkPhase = 0;
+          tripoBlinkTimer = 2.3 + Math.random() * 2.5;
+        }
+      }
+    } else {
+      tripoUniforms.uBlink.value = 0;
+      tripoBlinkTimer -= dt;
+      if (tripoBlinkTimer <= 0) {
+        tripoBlinkPhase = 0.001;
+        tripoDoubleBlinkQueued = Math.random() < 0.28;
+      }
+    }
+  }
+
+  // 2. Cute Ear Wiggling & Periodic Ear-Twitch
+  if (debugEarParam !== null) {
+    const ev = Number.parseFloat(debugEarParam);
+    const e = Number.isFinite(ev) ? Math.max(-1, Math.min(1, ev)) : 0;
+    // Outward cute roll + perked pitch
+    tripoUniforms.uEarL.value.set(-0.32 * e, -0.22 * Math.abs(e));
+    tripoUniforms.uEarR.value.set(0.28 * e, 0.18 * Math.abs(e));
+  } else {
+    // Gentle continuous listening sway
+    const idleRollL = Math.sin(simT * 1.45) * 0.045;
+    const idlePitchL = Math.cos(simT * 1.15) * 0.032;
+    const idleRollR = Math.sin(simT * 1.35 + 1.4) * 0.045;
+    const idlePitchR = Math.cos(simT * 1.05 + 0.9) * 0.032;
+
+    let flickL = 0;
+    let flickR = 0;
+    if (!paused) {
+      if (tripoEarActive) {
+        tripoEarPhase += dt;
+        const dur = tripoEarMode === 2 ? 0.56 : 0.38;
+        if (tripoEarPhase >= dur) {
+          tripoEarActive = false;
+          tripoEarTimer = 1.8 + Math.random() * 2.0;
+        } else {
+          const u = tripoEarPhase / dur;
+          if (tripoEarMode === 0) {
+            flickL = Math.sin(u * Math.PI * 2) * (1 - u * 0.35) * 0.28;
+          } else if (tripoEarMode === 1) {
+            flickR = Math.sin(u * Math.PI * 2) * (1 - u * 0.35) * 0.28;
+          } else {
+            flickL = Math.sin(u * Math.PI * 2.2) * (1 - u * 0.3) * 0.26;
+            flickR = Math.sin(Math.max(0, u - 0.14) * Math.PI * 2.2) * (1 - u * 0.3) * 0.26;
+          }
+        }
+      } else {
+        tripoEarTimer -= dt;
+        if (tripoEarTimer <= 0) {
+          tripoEarActive = true;
+          tripoEarPhase = 0;
+          tripoEarMode = Math.floor(Math.random() * 3);
+        }
+      }
+    }
+
+    tripoUniforms.uEarL.value.set(idleRollL - flickL, idlePitchL - Math.abs(flickL) * 0.65);
+    tripoUniforms.uEarR.value.set(idleRollR + flickR, idlePitchR - Math.abs(flickR) * 0.65);
+  }
+}
+
+const TRIPO_DESK_POOL = ['walk', 'watch', 'watch', 'tap_glass', 'stretch', 'dip_paw', 'jump_off'];
+
+function applyLegStride(upper, lower, paw, phase, isFront, smooth) {
+  const swing = Math.sin(phase);
+  const lift = Math.max(0, Math.cos(phase));
+  const tUp = swing * 0.38;
+  const tLo = isFront
+    ? -lift * 0.56 + Math.max(0, swing) * 0.14
+    : -lift * 0.46 - Math.max(0, -swing) * 0.16;
+  const tPw = isFront ? -lift * 0.22 : lift * 0.20;
+  upper.rotation.z = lerpVal(upper.rotation.z, tUp, smooth);
+  lower.rotation.z = lerpVal(lower.rotation.z, tLo, smooth);
+  paw.rotation.z = lerpVal(paw.rotation.z, tPw, smooth);
+}
+
+function resetLegNeutral(upper, lower, paw, smooth) {
+  upper.rotation.z = lerpVal(upper.rotation.z, 0, smooth);
+  lower.rotation.z = lerpVal(lower.rotation.z, 0, smooth);
+  paw.rotation.z = lerpVal(paw.rotation.z, 0, smooth);
+}
+
+function enterTripoState(newState, { instant = false } = {}) {
+  tripoState = newState;
+  tripoStateClock = 0;
+  tripoJumpPhase = 'none';
+  tripoJumpProg = 0;
+  tripoDipRippleTimer = 0;
+
+  if (newState === 'walk') {
+    if (tripoLoc !== 'desk') {
+      tripoCatRoot.position.set(2.2, 0, 0.35);
+      tripoLoc = 'desk';
+    }
+    tripoTargetX = 1.25 + Math.random() * 2.75;
+    tripoTargetZ = -1.25 + Math.random() * 2.5;
+    tripoStateTimer = 4.5 + Math.random() * 3.0;
+    if (instant) {
+      tripoCatRoot.position.set(2.05, 0, 0.35);
+      tripoCatRoot.rotation.y = 0;
+    }
+  } else if (newState === 'watch') {
+    tripoLoc = 'desk';
+    tripoTargetX = 1.35;
+    tripoTargetZ = 0.25;
+    tripoStateTimer = 5.5 + Math.random() * 3.0;
+    if (instant) {
+      tripoCatRoot.position.set(1.95, 0, 0.35);
+      tripoCatRoot.rotation.y = -0.65;
+    }
+  } else if (newState === 'tap_glass') {
+    tripoLoc = 'desk';
+    tripoTargetX = 0.34;
+    tripoTargetZ = 0.25;
+    tripoStateTimer = 5.2;
+    if (instant) {
+      tripoCatRoot.position.set(tripoTargetX, 0, tripoTargetZ);
+      tripoCatRoot.rotation.y = Math.PI;
+    }
+  } else if (newState === 'stretch') {
+    tripoLoc = 'desk';
+    tripoTargetX = 2.05;
+    tripoTargetZ = 0.35;
+    tripoStateTimer = 4.6;
+    if (instant) {
+      tripoCatRoot.position.set(tripoTargetX, 0, tripoTargetZ);
+      tripoCatRoot.rotation.y = 0;
+    }
+  } else if (newState === 'jump_off') {
+    tripoLoc = 'desk';
+    tripoJumpPhase = 'prep';
+    tripoJumpFromX = tripoCatRoot.position.x;
+    tripoJumpFromY = tripoCatRoot.position.y;
+    tripoJumpFromZ = tripoCatRoot.position.z;
+    tripoTargetX = 6.45;
+    tripoTargetZ = 0.8;
+    tripoStateTimer = 4.8;
+    if (instant) {
+      tripoCatRoot.position.set(tripoTargetX, -2.06, tripoTargetZ);
+      tripoLoc = 'floor';
+      tripoJumpPhase = 'land';
+    }
+  } else if (newState === 'jump_on') {
+    if (tripoLoc === 'desk') {
+      tripoCatRoot.position.set(6.45, -2.06, 0.8);
+      tripoCatRoot.rotation.y = Math.PI;
+      tripoLoc = 'floor';
+    }
+    tripoJumpPhase = 'prep';
+    tripoJumpFromX = tripoCatRoot.position.x;
+    tripoJumpFromY = tripoCatRoot.position.y;
+    tripoJumpFromZ = tripoCatRoot.position.z;
+    tripoTargetX = 2.65;
+    tripoTargetZ = 0.35;
+    tripoStateTimer = 3.5;
+  } else if (newState === 'dip_paw') {
+    tripoLoc = 'perch';
+    tripoJumpPhase = instant ? 'rim' : 'hop_up';
+    tripoJumpFromX = tripoCatRoot.position.x;
+    tripoJumpFromY = tripoCatRoot.position.y;
+    tripoJumpFromZ = tripoCatRoot.position.z;
+    tripoTargetX = -0.02;
+    tripoTargetZ = 0.15;
+    tripoStateTimer = 6.4;
+    if (instant) {
+      tripoCatRoot.position.set(tripoTargetX, 2.81, tripoTargetZ);
+      tripoCatRoot.rotation.y = Math.PI;
+      spawnWaterRipple(ripplePool, -0.46, 0.15);
+    }
+  }
+}
+
+function pickNextTripoAutoState() {
+  if (tripoLoc === 'floor') {
+    enterTripoState('jump_on');
+    return;
+  }
+  let next = TRIPO_DESK_POOL[Math.floor(Math.random() * TRIPO_DESK_POOL.length)];
+  if (next === tripoState) next = 'watch';
+  enterTripoState(next);
+}
+
+function updateTripoSkeleton(dt, simT) {
+  const b = tripoBones;
+  if (!b) return;
+  const smooth = paused ? 1.0 : Math.min(1, dt * 8.5);
+  tripoStateClock += dt;
+
+  if (autoMode && !paused) {
+    tripoStateTimer -= dt;
+    if (tripoStateTimer <= 0) {
+      pickNextTripoAutoState();
+    }
+  }
+
+  // 19-Bone Anatomical Feline Skeleton
+  const root = b[0];
+  const spineF = b[1], neck = b[2], head = b[3];
+  const flU = b[4], flL = b[5], flP = b[6];
+  const frU = b[7], frL = b[8], frP = b[9];
+  const spineB = b[10];
+  const blU = b[11], blL = b[12], blP = b[13];
+  const brU = b[14], brL = b[15], brP = b[16];
+  const tail0 = b[17], tail1 = b[18];
+
+  const phi = walkPhaseParam !== null ? Number.parseFloat(walkPhaseParam) * Math.PI * 2 : simT * 5.2;
+  let walking = false;
+  let rootY = 0.36;
+  let rootRotX = 0;
+  let rootRotZ = 0;
+  let spineFRotY = 0, spineFRotZ = 0;
+  let spineBRotY = 0, spineBRotZ = 0;
+  let neckRotY = 0, neckRotZ = 0;
+  let headRotX = 0, headRotY = 0, headRotZ = 0;
+  let flScaleY = 1.0;
+  let tailRotY = 0, tailRotZ = 0, tail1RotY = 0;
+  let tailAmp = 0.14;
+  let tailFreq = 2.2;
+  let floorFlattenTarget = 0.0;
+  let forceSleepBlink = false;
+  let badge = '👀 望魚缸睇魚';
+
+  if (tripoState === 'walk') {
+    badge = '🚶 慢慢行路（望正前方・四肢伸展彎曲）';
+    walking = true;
+    if (walkPhaseParam === null && !paused) {
+      const dx = tripoTargetX - tripoCatRoot.position.x;
+      const dz = tripoTargetZ - tripoCatRoot.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.16) {
+        tripoTargetX = 1.25 + Math.random() * 2.75;
+        tripoTargetZ = -1.25 + Math.random() * 2.5;
+      } else {
+        const yaw = Math.atan2(-dz, dx);
+        tripoCatRoot.rotation.y = lerpAngle(tripoCatRoot.rotation.y, yaw, dt * 4.5);
+        const step = Math.min(dist, 0.72 * dt);
+        tripoCatRoot.position.x += (dx / dist) * step;
+        tripoCatRoot.position.z += (dz / dist) * step;
+      }
+    }
+    rootY = 0.36 + Math.abs(Math.sin(phi)) * 0.018;
+    rootRotX = Math.sin(phi) * 0.035;
+    // Straight-ahead natural gaze with gentle walk bob
+    neckRotZ = Math.cos(phi * 2) * 0.035;
+    headRotZ = Math.cos(phi * 2) * 0.025;
+    tailAmp = 0.22;
+    tailFreq = 3.2;
+  } else if (tripoState === 'watch') {
+    badge = '👀 坐喺魚缸邊專心睇魚';
+    if (currentFocusKey !== 'face' && !paused) {
+      const dx = tripoTargetX - tripoCatRoot.position.x;
+      const dz = tripoTargetZ - tripoCatRoot.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.16) {
+        walking = true;
+        tripoCatRoot.rotation.y = lerpAngle(tripoCatRoot.rotation.y, Math.atan2(-dz, dx), dt * 4.5);
+        const step = Math.min(dist, 0.65 * dt);
+        tripoCatRoot.position.x += (dx / dist) * step;
+        tripoCatRoot.position.z += (dz / dist) * step;
+      } else {
+        const lookYaw = Math.atan2(-(0.15 - tripoCatRoot.position.z), -2.75 - tripoCatRoot.position.x);
+        tripoCatRoot.rotation.y = lerpAngle(tripoCatRoot.rotation.y, lookYaw, dt * 3.5);
+      }
+    }
+    if (!walking) {
+      neckRotY = Math.sin(simT * 1.1) * 0.12;
+      headRotY = Math.sin(simT * 1.1) * 0.14;
+      headRotZ = Math.sin(simT * 1.4) * 0.05;
+      resetLegNeutral(flU, flL, flP, smooth);
+      resetLegNeutral(frU, frL, frP, smooth);
+      resetLegNeutral(blU, blL, blP, smooth);
+      resetLegNeutral(brU, brL, brP, smooth);
+    }
+  } else if (tripoState === 'tap_glass') {
+    badge = '🐾 貼近玻璃輕拍逗魚';
+    const dx = tripoTargetX - tripoCatRoot.position.x;
+    const dz = tripoTargetZ - tripoCatRoot.position.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 0.14 && !paused) {
+      walking = true;
+      tripoCatRoot.rotation.y = lerpAngle(tripoCatRoot.rotation.y, Math.atan2(-dz, dx), dt * 5);
+      const step = Math.min(dist, 0.85 * dt);
+      tripoCatRoot.position.x += (dx / dist) * step;
+      tripoCatRoot.position.z += (dz / dist) * step;
+    } else {
+      tripoCatRoot.rotation.y = lerpAngle(tripoCatRoot.rotation.y, Math.PI, dt * 5 || 1);
+      const pat = paused ? 0.85 : Math.sin(simT * 6.5);
+      spineFRotZ = 0.16;
+      neckRotZ = -0.08;
+      flScaleY = 1.04;
+      flU.rotation.z = lerpVal(flU.rotation.z, 0.92 + pat * 0.12, smooth);
+      flL.rotation.z = lerpVal(flL.rotation.z, -0.10 + pat * 0.14, smooth);
+      flP.rotation.z = lerpVal(flP.rotation.z, 0.16, smooth);
+      resetLegNeutral(frU, frL, frP, smooth);
+      resetLegNeutral(blU, blL, blP, smooth);
+      resetLegNeutral(brU, brL, brP, smooth);
+      if (!paused && pat > 0.85) {
+        miniFish[0].dodgeTimer = 0.8;
+      }
+      tailAmp = 0.28;
+      tailFreq = 4.2;
+    }
+  } else if (tripoState === 'stretch') {
+    badge = '🧘 伸大懶腰（前腳伸直＋翹高PatPat）';
+    rootY = 0.32;
+    rootRotZ = -0.20;
+    spineFRotZ = -0.10;
+    neckRotZ = 0.18;
+    headRotZ = 0.16;
+    flU.rotation.z = lerpVal(flU.rotation.z, 0.82, smooth);
+    flL.rotation.z = lerpVal(flL.rotation.z, 0.12, smooth);
+    flP.rotation.z = lerpVal(flP.rotation.z, -0.35, smooth);
+    frU.rotation.z = lerpVal(frU.rotation.z, 0.82, smooth);
+    frL.rotation.z = lerpVal(frL.rotation.z, 0.12, smooth);
+    frP.rotation.z = lerpVal(frP.rotation.z, -0.35, smooth);
+    blU.rotation.z = lerpVal(blU.rotation.z, -0.22, smooth);
+    blL.rotation.z = lerpVal(blL.rotation.z, 0.14, smooth);
+    blP.rotation.z = lerpVal(blP.rotation.z, 0, smooth);
+    brU.rotation.z = lerpVal(brU.rotation.z, -0.22, smooth);
+    brL.rotation.z = lerpVal(brL.rotation.z, 0.14, smooth);
+    brP.rotation.z = lerpVal(brP.rotation.z, 0, smooth);
+  } else if (tripoState === 'jump_off') {
+    badge = '⬇️ 蓄力一躍跳落地面貓墊';
+    if (tripoJumpPhase === 'prep') {
+      tripoCatRoot.rotation.y = lerpAngle(tripoCatRoot.rotation.y, 0, dt * 5);
+      rootY = 0.28;
+      flU.rotation.z = lerpVal(flU.rotation.z, 0.25, smooth);
+      frU.rotation.z = lerpVal(frU.rotation.z, 0.25, smooth);
+      blU.rotation.z = lerpVal(blU.rotation.z, 0.45, smooth);
+      brU.rotation.z = lerpVal(brU.rotation.z, 0.45, smooth);
+      blL.rotation.z = lerpVal(blL.rotation.z, -0.75, smooth);
+      brL.rotation.z = lerpVal(brL.rotation.z, -0.75, smooth);
+      if (tripoStateClock > 0.6 && !paused) {
+        tripoJumpPhase = 'air';
+        tripoJumpProg = 0;
+        tripoJumpFromX = tripoCatRoot.position.x;
+        tripoJumpFromY = tripoCatRoot.position.y;
+        tripoJumpFromZ = tripoCatRoot.position.z;
+      }
+    } else if (tripoJumpPhase === 'air') {
+      tripoJumpProg = Math.min(1, tripoJumpProg + dt * 1.45);
+      const u = tripoJumpProg;
+      tripoCatRoot.position.x = THREE.MathUtils.lerp(tripoJumpFromX, tripoTargetX, u);
+      tripoCatRoot.position.z = THREE.MathUtils.lerp(tripoJumpFromZ, tripoTargetZ, u);
+      tripoCatRoot.position.y = THREE.MathUtils.lerp(tripoJumpFromY, -2.06, u) + Math.sin(u * Math.PI) * 1.45;
+      rootRotZ = u < 0.45 ? 0.28 : -0.32;
+      flU.rotation.z = lerpVal(flU.rotation.z, 0.72, smooth);
+      frU.rotation.z = lerpVal(frU.rotation.z, 0.72, smooth);
+      blU.rotation.z = lerpVal(blU.rotation.z, -0.68, smooth);
+      brU.rotation.z = lerpVal(brU.rotation.z, -0.68, smooth);
+      if (tripoJumpProg >= 1) {
+        tripoJumpPhase = 'land';
+        tripoLoc = 'floor';
+      }
+    } else {
+      resetLegNeutral(flU, flL, flP, smooth);
+      resetLegNeutral(frU, frL, frP, smooth);
+      resetLegNeutral(blU, blL, blP, smooth);
+      resetLegNeutral(brU, brL, brP, smooth);
+    }
+  } else if (tripoState === 'jump_on') {
+    badge = '⬆️ 跳返上檯面';
+    if (tripoJumpPhase === 'prep') {
+      tripoCatRoot.rotation.y = lerpAngle(tripoCatRoot.rotation.y, Math.PI, dt * 6);
+      rootY = 0.28;
+      neckRotZ = 0.22;
+      headRotZ = 0.16;
+      if (tripoStateClock > 0.55 && !paused) {
+        tripoJumpPhase = 'air';
+        tripoJumpProg = 0;
+        tripoJumpFromX = tripoCatRoot.position.x;
+        tripoJumpFromY = tripoCatRoot.position.y;
+        tripoJumpFromZ = tripoCatRoot.position.z;
+      }
+    } else if (tripoJumpPhase === 'air') {
+      tripoJumpProg = Math.min(1, tripoJumpProg + dt * 1.5);
+      const u = tripoJumpProg;
+      tripoCatRoot.position.x = THREE.MathUtils.lerp(tripoJumpFromX, tripoTargetX, u);
+      tripoCatRoot.position.z = THREE.MathUtils.lerp(tripoJumpFromZ, tripoTargetZ, u);
+      tripoCatRoot.position.y = THREE.MathUtils.lerp(tripoJumpFromY, 0, u) + Math.sin(u * Math.PI) * 1.65;
+      rootRotZ = u < 0.5 ? 0.34 : -0.22;
+      flU.rotation.z = lerpVal(flU.rotation.z, 0.75, smooth);
+      frU.rotation.z = lerpVal(frU.rotation.z, 0.75, smooth);
+      blU.rotation.z = lerpVal(blU.rotation.z, -0.65, smooth);
+      brU.rotation.z = lerpVal(brU.rotation.z, -0.65, smooth);
+      if (tripoJumpProg >= 1) {
+        tripoJumpPhase = 'land';
+        tripoLoc = 'desk';
+      }
+    } else {
+      resetLegNeutral(flU, flL, flP, smooth);
+      resetLegNeutral(frU, frL, frP, smooth);
+      resetLegNeutral(blU, blL, blP, smooth);
+      resetLegNeutral(brU, brL, brP, smooth);
+    }
+  } else if (tripoState === 'dip_paw') {
+    badge = '💧 缸頂伸爪輕點水面撈魚（唔會伸太深）';
+    if (tripoJumpPhase === 'hop_up') {
+      tripoJumpProg = Math.min(1, tripoJumpProg + dt * 1.6);
+      const u = tripoJumpProg;
+      tripoCatRoot.rotation.y = lerpAngle(tripoCatRoot.rotation.y, Math.PI, dt * 6);
+      tripoCatRoot.position.x = THREE.MathUtils.lerp(tripoJumpFromX, tripoTargetX, u);
+      tripoCatRoot.position.z = THREE.MathUtils.lerp(tripoJumpFromZ, tripoTargetZ, u);
+      tripoCatRoot.position.y = THREE.MathUtils.lerp(tripoJumpFromY, 2.81, u) + Math.sin(u * Math.PI) * 0.9;
+      rootRotZ = 0.25;
+      if (tripoJumpProg >= 1) {
+        tripoJumpPhase = 'rim';
+        tripoLoc = 'perch';
+      }
+    } else {
+      spineFRotZ = -0.26;
+      neckRotZ = -0.22;
+      headRotZ = -0.14;
+      flScaleY = 1.24;
+      const cycle = paused ? 1.2 : (tripoStateClock % 3.2);
+      if (cycle < 2.1) {
+        const dip = Math.sin(Math.min(1, cycle / 1.4) * Math.PI * 0.5);
+        flU.rotation.z = lerpVal(flU.rotation.z, 0.55 + dip * 0.42, smooth);
+        flL.rotation.z = lerpVal(flL.rotation.z, -0.20 + dip * 0.14, smooth);
+        if (!paused) {
+          tripoDipRippleTimer -= dt;
+          if (dip > 0.7 && tripoDipRippleTimer <= 0) {
+            tripoDipRippleTimer = 0.55;
+            spawnWaterRipple(ripplePool, -0.46, 0.15);
+            miniFish[0].dodgeTimer = 1.4;
+          }
+        }
+      } else {
+        flU.rotation.z = lerpVal(flU.rotation.z, 0.85, smooth);
+        flL.rotation.z = lerpVal(flL.rotation.z, -0.55 + Math.sin(simT * 28) * 0.18, smooth);
+      }
+      resetLegNeutral(frU, frL, frP, smooth);
+      resetLegNeutral(blU, blL, blP, smooth);
+      resetLegNeutral(brU, brL, brP, smooth);
+      tailAmp = 0.24;
+      tailFreq = 3.2;
+    }
+  }
+
+  if (walking) {
+    applyLegStride(blU, blL, blP, phi, false, smooth);
+    applyLegStride(flU, flL, flP, phi + Math.PI * 0.5, true, smooth);
+    applyLegStride(brU, brL, brP, phi + Math.PI, false, smooth);
+    applyLegStride(frU, frL, frP, phi + Math.PI * 1.5, true, smooth);
+  }
+
+  root.position.y = lerpVal(root.position.y, rootY, smooth);
+  root.rotation.x = lerpVal(root.rotation.x, rootRotX, smooth);
+  root.rotation.z = lerpVal(root.rotation.z, rootRotZ, smooth);
+
+  spineF.rotation.y = lerpVal(spineF.rotation.y, spineFRotY, smooth);
+  spineF.rotation.z = lerpVal(spineF.rotation.z, spineFRotZ, smooth);
+  spineB.rotation.y = lerpVal(spineB.rotation.y, spineBRotY, smooth);
+  spineB.rotation.z = lerpVal(spineB.rotation.z, spineBRotZ, smooth);
+
+  neck.rotation.y = lerpVal(neck.rotation.y, neckRotY, smooth);
+  neck.rotation.z = lerpVal(neck.rotation.z, neckRotZ, smooth);
+  head.rotation.x = lerpVal(head.rotation.x, headRotX, smooth);
+  head.rotation.y = lerpVal(head.rotation.y, headRotY, smooth);
+  head.rotation.z = lerpVal(head.rotation.z, headRotZ, smooth);
+
+  flU.scale.y = lerpVal(flU.scale.y, flScaleY, smooth);
+
+  const tw = Math.sin(simT * tailFreq) * tailAmp;
+  tail0.rotation.x = tw;
+  tail0.rotation.y = lerpVal(tail0.rotation.y, tailRotY, smooth);
+  tail0.rotation.z = lerpVal(tail0.rotation.z, tailRotZ, smooth);
+  tail1.rotation.x = tw * 0.85;
+  tail1.rotation.y = lerpVal(tail1.rotation.y, tail1RotY, smooth);
+
+  updateTripoMicroAnimations(dt, simT);
+  zzzEl.style.opacity = '0';
+
+  setStatusBadge(
+    `✨ Tripo AI 橘貓（${tripoBoneCount} 骨四足骨架）｜${autoMode ? '🎲 自動｜' : ''}${badge}｜約 ${tripoTriCount.toLocaleString()} 三角面`
+  );
+}
+
 function updateCat(dt, simT) {
+  if (modelMode === 'tripo') {
+    if (tripoCatLoaded) {
+      updateTripoSkeleton(dt, simT);
+      return;
+    }
+    zzzEl.style.opacity = '0';
+    if (tripoLoadFailed) {
+      setStatusBadge('⚠️ Tripo 模型載入失敗（已降級至舊程序貓）');
+    } else {
+      setStatusBadge('⏳ 正在載入 Tripo AI 橘貓四足骨架模型...');
+    }
+  }
+
   stateClock += dt;
   const smooth = paused ? 1.0 : Math.min(1, dt * 7.5);
 
@@ -1090,27 +2105,6 @@ function updateCat(dt, simT) {
     _pose.tailWaveAmp = 0.07;
     _pose.tailWaveFreq = 5.5;
     _pose.lidScaleY = 0.72; // happy squint ^_^
-  } else if (currentState === 'sleep_belly') {
-    setStatusBadge((autoMode ? '🎲 自動｜' : '') + '😴 反肚皮晒太陽瞓覺（露白肚＋粉紅肉球）');
-    // Belly-up curl on desk with rhythmic breathing!
-    _pose.bodyY = 0.34 + Math.sin(simT * 1.6) * 0.012;
-    _pose.bodyRotZ = Math.PI * 0.94;
-    _pose.bodyRotX = 0.08;
-    _pose.torsoRotX = 0.1;
-    _pose.neckRotX = -0.18;
-    _pose.headRotZ = 0.22;
-    _pose.flHipX = -0.55;
-    _pose.flKneeX = 1.15;
-    _pose.frHipX = -0.7;
-    _pose.frKneeX = 1.25;
-    _pose.blHipX = -0.82;
-    _pose.blKneeX = 1.05;
-    _pose.brHipX = -0.75;
-    _pose.brKneeX = 1.1;
-    _pose.tailPitch = 0.24;
-    _pose.tailWaveAmp = 0.05;
-    _pose.tailWaveFreq = 1.0;
-    _pose.lidScaleY = 0.98; // peacefully closed!
   } else if (currentState === 'jump_off') {
     setStatusBadge((autoMode ? '🎲 自動｜' : '') + '⬇️ 蓄力一躍跳落地面貓墊');
     if (jumpPhase === 'prep') {
@@ -1264,19 +2258,8 @@ function updateCat(dt, simT) {
     seg.rotation.y = Math.sin(simT * _pose.tailWaveFreq - i * 0.65) * _pose.tailWaveAmp;
   }
 
-  // Zzz floating bubble position when belly-sleeping
-  if (currentState === 'sleep_belly') {
-    cat.headGroup.getWorldPosition(_zzzProj);
-    _zzzProj.y += 0.55 + Math.sin(simT * 2.0) * 0.08;
-    _zzzProj.project(camera);
-    const sx = (_zzzProj.x * 0.5 + 0.5) * window.innerWidth;
-    const sy = (-_zzzProj.y * 0.5 + 0.5) * window.innerHeight;
-    zzzEl.style.left = Math.round(sx) + 'px';
-    zzzEl.style.top = Math.round(sy) + 'px';
-    zzzEl.style.opacity = '1';
-  } else {
-    zzzEl.style.opacity = '0';
-  }
+  // Hide Zzz bubble
+  zzzEl.style.opacity = '0';
 }
 
 function lerpAngle(a, b, t) {
@@ -1323,15 +2306,24 @@ function applySittingPose(pose) {
 const FOCUS = {
   all: { pos: [3.2, 3.0, 9.6], target: [0.6, 0.8, 0.2] },
   face: { pos: [-0.05, 1.02, 1.72], target: [1.0, 0.68, 0.22] },
+  faceTripo: { pos: [3.15, 0.92, 1.45], target: [2.15, 0.56, 0.28] },
+  side: { pos: [2.05, 0.72, 2.55], target: [2.05, 0.38, 0.35] },
+  legsFront: { pos: [3.25, 0.42, 1.35], target: [2.10, 0.24, 0.35] },
+  legsRear: { pos: [0.95, 0.42, 1.45], target: [2.00, 0.24, 0.35] },
+  glass: { pos: [0.35, 0.95, 2.15], target: [-0.05, 0.45, 0.25] },
+  sleep: { pos: [2.45, 0.78, 2.25], target: [2.35, 0.25, 0.35] },
   rim: { pos: [-0.95, 3.9, 2.35], target: [0.05, 3.05, 0.15] },
 };
 
 const desiredCamPos = new THREE.Vector3();
 const desiredTarget = new THREE.Vector3();
 let camLerping = false;
+let currentFocusKey = initFocusParam;
 
 function setFocus(key, instant = false) {
-  const f = FOCUS[key] || FOCUS.all;
+  currentFocusKey = key;
+  const resolvedKey = key === 'face' && modelMode === 'tripo' ? 'faceTripo' : key;
+  const f = FOCUS[resolvedKey] || FOCUS.all;
   desiredCamPos.set(...f.pos);
   desiredTarget.set(...f.target);
   if (instant) {
@@ -1357,9 +2349,11 @@ ACTIONS.forEach((a) => {
   btn.addEventListener('click', () => {
     if (a.key === 'auto') {
       autoMode = true;
+      pickNextTripoAutoState();
       pickNextAutoState();
     } else {
       autoMode = false;
+      enterTripoState(a.key);
       enterState(a.key);
     }
     updateActionButtons();
@@ -1380,6 +2374,52 @@ document.getElementById('btn-cam-all').addEventListener('click', () => setFocus(
 document.getElementById('btn-cam-face').addEventListener('click', () => setFocus('face'));
 document.getElementById('btn-cam-rim').addEventListener('click', () => setFocus('rim'));
 
+const modelModeBtn = document.getElementById('btn-model-mode');
+function syncModelModeBtn() {
+  if (!modelModeBtn) return;
+  const isTripo = modelMode === 'tripo';
+  modelModeBtn.textContent = isTripo ? '✨ Tripo AI 橘貓（點按切換舊版）' : '🧱 舊程序幾何貓（點按切換 Tripo）';
+  modelModeBtn.classList.toggle('active', isTripo);
+}
+syncModelModeBtn();
+if (modelModeBtn) {
+  modelModeBtn.addEventListener('click', () => {
+    modelMode = modelMode === 'tripo' ? 'old' : 'tripo';
+    syncModelVisibility();
+    syncModelModeBtn();
+    if (currentFocusKey === 'face') {
+      setFocus('face');
+    }
+  });
+}
+
+const testBlinkBtn = document.getElementById('btn-test-blink');
+if (testBlinkBtn) {
+  testBlinkBtn.addEventListener('click', () => {
+    if (modelMode !== 'tripo') {
+      modelMode = 'tripo';
+      syncModelVisibility();
+      syncModelModeBtn();
+    }
+    tripoBlinkPhase = 0.001;
+    tripoDoubleBlinkQueued = true;
+  });
+}
+
+const testEarBtn = document.getElementById('btn-test-ear');
+if (testEarBtn) {
+  testEarBtn.addEventListener('click', () => {
+    if (modelMode !== 'tripo') {
+      modelMode = 'tripo';
+      syncModelVisibility();
+      syncModelModeBtn();
+    }
+    tripoEarActive = true;
+    tripoEarPhase = 0;
+    tripoEarMode = 2;
+  });
+}
+
 const pauseBtn = document.getElementById('btn-pause');
 pauseBtn.textContent = paused ? '播放' : '暫停';
 pauseBtn.addEventListener('click', () => {
@@ -1395,6 +2435,7 @@ window.addEventListener('resize', () => {
 
 // Initialize starting pose & camera
 enterState(currentState, { instant: true });
+enterTripoState(tripoState, { instant: true });
 setFocus(initFocusParam, true);
 updateActionButtons();
 

@@ -9,7 +9,7 @@
 - **最後更新日期**：2026-12-09
 - **目前主線功能**：v1.2.7 — 新增「暹羅鬥魚」（3D 雙層流體絲綢長尾）及「雞泡魚」（深墨綠斑點＋門牙搞笑臉＋點擊發脹 5 秒／冷卻 20 秒互動）
 - **目前階段**：已完成實作、本機實測並推送至 GitHub Pages（`main` 已更新至 `v1.2.7`；`firestore.rules` 已擴充至 8 個魚種，記得於 Firebase Console 貼上發布新版規則）
-- **最新 WIP 與畫質升級方向**：背景 3D 橘貓純程式碼幾何 Demo（`demo-orange-cat.html`）已存檔；經評估後決定改用專業外部 `.glb` 模型（Tripo AI / Meshy AI / 免費 CC0）配合 Three.js `RoomEnvironment` IBL 光照提升 3D 畫質，目前正選定模型來源，待取得 `.glb` 後即於預覽頁接駁實測
+- **最新 WIP 與畫質升級方向**：已完成 Tripo AI 對稱四足高模橘貓（`assets/models/orange_cat_sym_raw.glb`，約 `11,566` 三角面）與 `RoomEnvironment` IBL 光照接駁，並於 `demo-orange-cat.html` 實作 **19 條解剖骨骼（`THREE.SkinnedMesh`）＋拉普拉斯權重平滑＋GPU 面部微動作（自然眨眼／擺耳／動鬚）＋貼近玻璃與水面接觸**（未改動正式遊戲檔案，待確認併入 `src/room.js`）
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
   - **登入與資料庫**：Firebase Authentication（Google Sign-In，`prompt: 'select_account'` 彈窗揀帳號）+ Cloud Firestore（Hong Kong / `asia-east2`）
@@ -65,9 +65,11 @@
   - 於 `src/state.js`、`src/fishpedia.js`、`src/i18n.js` 新增 `betta`（`$120`／基礎 `$7`）及 `puffer`（`$200`／基礎 `$12`），集齊魚種成就更新為 8 種，並同步更新 `firestore.rules`
   - 於 `src/fish.js` 實作鬥魚真 3D 雙層流體波浪半月尾／背／臀／腹飄帶（預配置 `Float32Array`、零每幀分配）與雞泡魚深墨綠斑紋＋搞笑門牙嘴臉＋雙色超長尖刺及模式 B 狀態機（脹 5 秒＋冷卻 20 秒，純娛樂防刷錢）
   - 於 `src/audio.js` 與 `src/main.js` 加入雞泡魚發脹／縮氣音效、氣泡特效及非查看模式下點擊觸發發脹互動
-- [ ] **第 14 步（進行中 WIP — 背景 3D 橘貓預覽 Demo 與 3D 畫質升級）**：
-  - 已建立獨立預覽頁 `demo-orange-cat.html`、`demo-orange-cat.src.js`、`demo-orange-cat-bundle.js`（未改動正式遊戲檔案），實作 4,200+ 筆觸虎斑毛髮＋`sheen`、7 種隨機自然行為（慢慢行、望魚缸、拍玻璃、伸懶腰、反肚皮瞓覺、跳落／跳上檯、側架輕點水面撈魚與水波紋）
-  - 檢視預覽後確認「純程式碼幾何體砌貓」有先天美術天花板，決定將橘貓（及後續重點 3D 資產）改用外部專業 `.glb` 模型 + `GLTFLoader` + `AnimationMixer` + `RoomEnvironment` IBL 環境反射光照；待取得 `.glb` 後先於 `demo-orange-cat.html` 驗證畫質與幀率，測試滿意再併入 `src/room.js` 及清理預覽檔
+- [ ] **第 14 步（進行中 WIP — 背景 3D 橘貓預覽 Demo 與 Tripo AI 畫質升級）**：
+  - 已建立獨立本機工具 `scripts/tripo-gen.mjs`（支援 Tripo3D OpenAPI v3 查餘額、生成 `.glb`、自動綁骨檢測與斷點紀錄）並於 `.gitignore` 加入 `.env` / `.env.*` / `*.key` 隔離本機金鑰
+  - 已生成「左右對稱、頭頸望正前方」之四足高模橘貓 `assets/models/orange_cat_sym_raw.glb`（約 `11,566` 三角面），並於 `demo-orange-cat.src.js` 實作 **19 條解剖骨骼 `THREE.SkinnedMesh`**（獨立 `spineFront`、`spineBack`、`neck`、`head` 及四肢 3 段關節），透過真實中線分割（`zMidFront=0.030` / `zMidBack=0.032`）與 **4 次拉普拉斯網格邊權重平滑（Laplacian Weight Smoothing）** 消除腳內側撕裂
+  - 已於 `demo-orange-cat.html` 接駁 `RoomEnvironment` IBL 光照、GPU `onBeforeCompile` 面部微動作（自然眨眼＋雙連眨、非對稱可愛擺耳、微風動鬚）及全套自然行為（望正前方漫步、貼近玻璃拍打、伸懶腰、缸頂輕點水面撈魚、跳落／跳上檯），並依需求移除「反肚皮瞓覺」
+  - 待下一步：可視需要壓縮 `orange_cat_sym_raw.glb` 貼圖／幾何後正式併入 `src/room.js`（並於「流暢省電 Low」模式做好降級保護維持 60 FPS）及清理預覽檔
 
 ---
 
@@ -78,24 +80,17 @@
 - **可能成因**：Chrome 硬體加速關閉／退回 SwiftShader 軟件渲染、高 `devicePixelRatio` 全螢幕渲染負荷、`styles.css` 內 7 處 `backdrop-filter: blur()` 合成開銷，以及 `src/tank.js` 內 5 個透明折射 `MeshPhysicalMaterial` 材質。
 - **開發約束**：之後引入 `.glb` 模型、環境反射或毛髮 Shader 時，必須嚴守 60 FPS 面數／貼圖預算，並於設定內的「流暢省電（Low）」模式自動關閉高開銷特效（如多層毛髮殼 `Shell Texturing`、`sheen` 及後製特效）。
 
-### 4.2 3D 畫質升級路線共識
-- **核心策略**：純 Code 幾何體難以塑造自然有機生物與真實毛髮；改為 **「專業 `.glb` 骨骼模型 + Three.js `RoomEnvironment` IBL 光照（可視效能選配帶距離 LOD 的 Shell Texturing 毛髮 Shader）」**。
-- **模型生成與來源比較（目前待定中）**：
-  - **Tripo AI**：四足動物自動綁骨＋動畫表現佳，拓撲較乾淨；本機暫未設 `TRIPO_API_KEY`，且 Marketplace 未有官方插件，需自行登入 Tripo Studio（`https://studio.tripo3d.ai`）生成匯出，或於本機環境變數設定 Key（**嚴禁將任何 API Key 寫入前端或提交上 Git**）。
-  - **Meshy AI**：風格化 PBR 貼圖質感強，且 Marketplace 提供官方 Meshy 插件；目前正比較官方定價與方案。
-  - **免費 CC0 替代方案**：**Poly Pizza / Quaternius**（免費 CC0 帶走路／待機動畫之 3D 貓 `.glb`）、**Sketchfab**（篩選可下載 `.glb` 且符合 CC0 / CC-BY 授權）、**Poly Haven**（免費 CC0 HDRI 環境圖與木紋／石材 PBR 貼圖）。若需客製「伸懶腰」、「反肚皮瞓覺」、「輕點水面」等專屬動作，可將 `.glb` 匯入免費 **Blender** 補動作再用 `gltf-transform`（Draco / Meshopt）壓縮。
+### 4.2 Tripo AI 實測經驗與目前狀態
+- **Tripo API 實測**：已建立 `scripts/tripo-gen.mjs` 串接 OpenAPI v3；實測發現 Tripo v2.5 四足自動綁骨容易遺漏或誤綁其中一隻前腳，因此最終採用 **Tripo AI 高質四足外型 `.glb` ＋ Three.js 自建 19 骨解剖骨架（`SkinnedMesh`）＋ GPU Shader 面部微動作** 混合方案，兼顧電影級外型、百分百對稱步態與單一 Draw Call 60 FPS 效能。
+- **目前 API 餘額**：尚餘 **US\$1.50**（`150` credits），已透過 `.gitignore` 嚴格隔離 `.env.local` 不會上載至 GitHub，可留待日後生成精緻魚類或魚缸擺設。
 
 ### 4.3 目標規格與安全性把關
-- **模型與壓縮規格**：單隻橘貓 `.glb` 控制於 **5,000–15,000 triangles**、貼圖尺寸 **≤ `1024×1024`**，經 Draco / Meshopt 壓縮至 **200 KB–1 MB**；若日後替換魚種，建議單種魚 **≤ 2,000 triangles** 並共用 Geometry / Material。
-- **資產自託管與防錯降級**：所有 `.glb` 與貼圖必須下載後放入儲存庫內自託管（例如 `assets/models/`），**嚴禁程式碼動態外連未知第三方網址**，避免防盜鏈、死鏈或供應鏈風險；同時須保留 `file://` 本機雙擊開檔受 CORS 限制時的優雅降級處理（確保離線不死機）。
-- **橘貓四足綁骨生成參考 Prompt**：
-  ```text
-  Cute fluffy orange tabby cat with warm ginger fur stripes, white chest and white paws, big expressive emerald-green eyes, pink nose, standing symmetrically on all four paws in neutral pose facing forward, stylized Pixar 3D game character, clean topology, soft fur texture
-  ```
+- **模型與壓縮規格**：單隻橘貓控制於 **5,000–15,000 triangles**（現為 `11,566` 面）；正式併入主遊戲前建議將貼圖縮至 **≤ `1024×1024`** 並經 Draco / Meshopt 壓縮至 **200 KB–1 MB**；若日後替換魚種，建議單種魚 **≤ 2,000 triangles** 並共用 Geometry / Material。
+- **資產自託管與防錯降級**：所有 `.glb` 與貼圖必須下載後放入儲存庫內自託管（`assets/models/`），**嚴禁程式碼動態外連未知第三方網址**，避免防盜鏈、死鏈或供應鏈風險；同時須保留 `file://` 本機雙擊開檔受 CORS 限制時的優雅降級處理（確保離線不死機）。
 
 ### 4.4 下次接力第一步
-1. 選定模型來源（Tripo AI / Meshy / CC0 模型庫）並將壓縮後之橘貓 `.glb` 放進 `assets/models/`。
-2. 於 `demo-orange-cat.html` 接駁 `GLTFLoader` + `AnimationMixer` + `RoomEnvironment` IBL，檢查實際畫質及低高畫質設定下之 FPS 表現。
+1. （可選）將 `assets/models/orange_cat_sym_raw.glb` 壓縮至 1 MB 內並正式併入 `src/room.js`（搭配「流暢省電 Low」模式降級保護）。
+2. 若需用現有餘額（US\$1.50）生成更多魚類或擺設，可於本機 `.env.local` 設定 `TRIPO_API_KEY` 後使用 `scripts/tripo-gen.mjs`。
 3. 別忘記執行 **第 2 節 Step F**：登入 Firebase Console → Firestore → Rules 發布已更新至 8 個魚種之 `firestore.rules`。
 
 ---
