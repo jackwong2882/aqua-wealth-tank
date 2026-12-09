@@ -20,7 +20,8 @@ An interactive 3D Three.js aquarium game where you feed sculpted 3D fish, collec
 - **Right-Drag**: Orbit 3D camera
 - **Scroll wheel**: Zoom in / out
 
-## Features (v1.2.7)
+## Features (v1.2.8)
+- **Interactive 3D Room Orange Tabby Cat (`src/cat.js`, `assets/models/orange_cat.glb`, 530 KB)**: High-detail Tripo AI orange tabby cat on a 3-step oak lounge & climbing perch beside the tank, featuring a 19-bone anatomical `SkinnedMesh` rig with 4-pass Laplacian weight smoothing, GPU facial micro-animations (blinking, ear wiggling, whisker fluttering), and 6 autonomous behaviors (walking, watching live fish, tapping glass, stretching, jumping between shelves, and lightly dipping a paw to create water ripples & bubbles). Automatically throttles in Low graphics mode and degrades gracefully on `file://`.
 - **8 Sculpted 3D Fish Species (`Lv.1`–`Lv.5`, max 48 fish)**: `Golden Guppy` (`$3` base), `Neon Tetra` (`$5`), `Siamese Betta` (`$7`, 3D undulating silk-veil fins), `Reef Clownfish` (`$9`), `Green Spotted Puffer` (`$12`, poke to puff nearly 3x with long spines for 5s + 20s cooldown & funny expression), `Royal Angelfish` (`$16`), `Sapphire Discus` (`$27`), and `Golden Arowana` (`$50`) — featuring Option A+B hybrid sculpted silhouettes, procedural scale & gill textures, translucent radial-ray fins, soft rim-light glow, partial schooling, and calm bottom resting.
 - **Fishpedia & Achievements (`📖`)**: Pokémon-style black silhouettes before discovery, species stories, likes, wild habitat descriptions, a 2D world habitat map, and 10 one-time coin reward achievements.
 - **6 Visible 3D Tank Equipment Upgrades**: `Bubble Filter & Air Stone`, `Coral Reef & Kelp Forest`, `Full-Spectrum LED Hood`, `Sunken Treasure Chest` (launches bonus coins outward onto clear sand), `Robo-Hermit Collector` (6-legged smart collector with obstacle avoidance & anti-stuck guard), and `Thermal Glass Heater`.
@@ -51,7 +52,8 @@ An interactive 3D Three.js aquarium game where you feed sculpted 3D fish, collec
 * **滑鼠右鍵按住拖曳**：360° 旋轉 3D 魚缸視角
 * **滑鼠滾輪**：放大 / 縮小視角
 
-### 遊戲特色與玩法（v1.2.7）
+### 遊戲特色與玩法（v1.2.8）
+0. **房間 3D 互動橘貓夥伴（`src/cat.js`、`assets/models/orange_cat.glb`，僅 530 KB）**：魚缸右側設有專屬三層橡木貓爬架，高模橘貓具備 19 條解剖骨骼、GPU 自然眨眼／擺耳／動鬚微動作，會自動漫步、追蹤魚群睇魚、輕拍玻璃逗魚、伸懶腰、跳上跳落，以及喺缸頂輕點水面激起漣漪同氣泡（已為「流暢省電 Low」模式自動節流降級及支援 `file://` 優雅跳過）。
 1. **全新 A+B 混合 3D 雕塑魚群（共 8 個品種・魚缸上限 48 條）**：
    * 8 種魚類：黃金孔雀魚（`$3`）、霓虹燈魚（`$5`）、**暹羅鬥魚（`$7`，真 3D 雙層流體絲綢半月長尾）**、珊瑚小丑魚（`$9`）、**雞泡魚／綠斑河豚（`$12`，平時細細呆萌露門牙，點擊「啵」一聲脹大近 3 倍出長刺 5 秒＋20 秒冷卻）**、皇家神仙魚（`$16`）、藍寶石七彩神仙（`$27`）、黃金龍魚（`$50`）。
    * 每種魚均具備流線雕塑身形、256×256 微鱗片漸層與鰓蓋細節、128×128 透光放射線魚鰭、柔和外輪廓光、兩段式擺尾、部分同種群游及缸底休息行為；進食升級（最高 `Lv.5`）可令體型長大並提升 **+25%** 掉錢價值。

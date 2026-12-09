@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomOrangeCat } from './cat.js';
 
 const ROOM_LIGHT_PALETTES = {
   daylight: {
@@ -66,12 +67,15 @@ export class CozyRoomBackdrop {
     this.harbourGlintTex = null;
     this.moonMesh = null;
     this.starsGroup = null;
+    this.waterRipples = [];
 
     this._buildDeskAndProps();
     this._buildWallsAndWindow();
     this._buildVictoriaHarbourScenery();
     this._buildMovingShips();
     this._buildCurtains();
+
+    this.cat = new RoomOrangeCat(this.group);
   }
 
   _buildWoodTexture() {
@@ -113,6 +117,46 @@ export class CozyRoomBackdrop {
     trimBand.position.set(0, -6.9, -2.0);
     this.group.add(trimBand);
 
+    // 3-step oak cat climbing perch beside the right tank wall
+    // Step 1 is a wide lounge shelf (top y = -2.35) clearly visible above the bottom shop UI
+    const perchGroup = new THREE.Group();
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x8f6239, roughness: 0.78 });
+    const stepSpecs = [
+      { x: 8.95, y: -2.43, z: 0.35, w: 3.0, d: 2.4 },
+      { x: 9.05, y: 0.72, z: -0.55, w: 2.0, d: 1.6 },
+      { x: 8.15, y: 3.84, z: 0.35, w: 2.15, d: 1.7 },
+    ];
+    for (const st of stepSpecs) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(st.w, 0.16, st.d), woodMat);
+      plank.position.set(st.x, st.y, st.z);
+      plank.castShadow = true;
+      plank.receiveShadow = true;
+      perchGroup.add(plank);
+
+      const postH = st.y - (-4.81);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, postH, 10), postMat);
+      post.position.set(st.x + st.w * 0.28, -4.81 + postH * 0.5, st.z);
+      perchGroup.add(post);
+    }
+    this.group.add(perchGroup);
+
+    // Pooled water-surface ripples (y = 3.76) triggered when the cat dips its paw
+    const rippleGeo = new THREE.RingGeometry(0.12, 0.19, 24);
+    rippleGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 4; i++) {
+      const rippleMat = new THREE.MeshBasicMaterial({
+        color: 0xd8f5ff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(rippleGeo, rippleMat);
+      mesh.visible = false;
+      this.group.add(mesh);
+      this.waterRipples.push({ mesh, mat: rippleMat, life: 0, maxLife: 1.05 });
+    }
+
     // Potted houseplant on the left side of the tank
     const plantGroup = new THREE.Group();
     plantGroup.position.set(-9.1, -4.81, -0.8);
@@ -147,9 +191,9 @@ export class CozyRoomBackdrop {
     }
     this.group.add(plantGroup);
 
-    // Cozy fish-food jar & warm ceramic mug on the right side
+    // Cozy fish-food jar & warm ceramic mug moved right so the cat has clear desk space
     const jarGroup = new THREE.Group();
-    jarGroup.position.set(8.8, -4.81, -0.5);
+    jarGroup.position.set(11.8, -4.81, -2.2);
 
     const jarBody = new THREE.Mesh(
       new THREE.CylinderGeometry(0.42, 0.42, 0.95, 16),
@@ -607,6 +651,7 @@ export class CozyRoomBackdrop {
 
   setGraphicsQuality(quality) {
     this.graphicsQuality = quality === 'low' ? 'low' : 'high';
+    this.cat?.setGraphicsQuality(this.graphicsQuality);
   }
 
   setLightMode(modeKey) {
@@ -618,9 +663,42 @@ export class CozyRoomBackdrop {
 
     if (this.moonMesh) this.moonMesh.visible = palette.isNight;
     if (this.starsGroup) this.starsGroup.visible = palette.isNight;
+    this.cat?.setLightMode(palette.isNight ? 'night' : 'daylight');
   }
 
-  update(dt, elapsed) {
+  _spawnWaterRipple(x, z) {
+    for (const r of this.waterRipples) {
+      if (r.life <= 0) {
+        r.life = r.maxLife;
+        r.mesh.position.set(x, 3.76, z);
+        r.mesh.scale.setScalar(1);
+        r.mesh.visible = true;
+        r.mat.opacity = 0.72;
+        return;
+      }
+    }
+  }
+
+  update(dt, elapsed, ctx = {}) {
+    // 0. Orange tabby cat & water-surface ripples
+    if (this.cat) {
+      this.cat.update(dt, elapsed, {
+        fishEntities: ctx.fishEntities,
+        onDipWater: (x, y, z) => {
+          this._spawnWaterRipple(x, z);
+          ctx.onDipWater?.(x, y, z);
+        },
+      });
+    }
+    for (const r of this.waterRipples) {
+      if (r.life > 0) {
+        r.life -= dt;
+        const p = 1 - Math.max(0, r.life / r.maxLife);
+        r.mesh.scale.setScalar(1 + p * 5.2);
+        r.mat.opacity = (1 - p) * 0.72;
+        if (r.life <= 0) r.mesh.visible = false;
+      }
+    }
     // 1. Drifting clouds above Victoria Harbour
     for (const c of this.clouds) {
       c.group.position.x += c.speed * dt;

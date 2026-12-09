@@ -1271,7 +1271,7 @@ function syncModelVisibility() {
 
 const gltfLoader = new GLTFLoader();
 gltfLoader.load(
-  './assets/models/orange_cat_sym_raw.glb',
+  './assets/models/orange_cat.glb',
   (gltf) => {
     try {
       buildAnatomicalQuadCat(gltf);

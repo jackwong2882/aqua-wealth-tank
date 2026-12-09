@@ -6,10 +6,10 @@
 ---
 
 ## 1. 最新狀態總覽
-- **最後更新日期**：2026-12-09
-- **目前主線功能**：v1.2.7 — 新增「暹羅鬥魚」（3D 雙層流體絲綢長尾）及「雞泡魚」（深墨綠斑點＋門牙搞笑臉＋點擊發脹 5 秒／冷卻 20 秒互動）
-- **目前階段**：已完成實作、本機實測並推送至 GitHub Pages（`main` 已更新至 `v1.2.7`；`firestore.rules` 已擴充至 8 個魚種，記得於 Firebase Console 貼上發布新版規則）
-- **最新 WIP 與畫質升級方向**：已完成 Tripo AI 對稱四足高模橘貓（`assets/models/orange_cat_sym_raw.glb`，約 `11,566` 三角面）與 `RoomEnvironment` IBL 光照接駁，並於 `demo-orange-cat.html` 實作 **19 條解剖骨骼（`THREE.SkinnedMesh`）＋拉普拉斯權重平滑＋GPU 面部微動作（自然眨眼／擺耳／動鬚）＋貼近玻璃與水面接觸**（未改動正式遊戲檔案，待確認併入 `src/room.js`）
+- **最後更新日期**：2026-12-10
+- **目前主線功能**：v1.2.8 — 壓縮 Tripo AI 橘貓 `.glb`（`-85.0%`：`3,541.7 KB -> 530.0 KB`）並正式併入主遊戲房間（`src/cat.js`、`src/room.js`、`src/main.js`）
+- **目前階段**：已完成壓縮、正式整合、打包及實機無錯誤截圖驗收（待使用者測試確認後推送至 `main`；`firestore.rules` 已擴充至 8 個魚種，記得於 Firebase Console 貼上發布新版規則）
+- **最新完成重點**：已透過 `scripts/compress-cat-glb.ps1` 將 `orange_cat.glb` 壓縮至 `530.0 KB`（零外部依賴），並於 `src/cat.js`（`RoomOrangeCat`）實作 19 條解剖骨骼 `THREE.SkinnedMesh`＋4 次拉普拉斯平滑＋GPU 面部微動作（自然眨眼／擺耳／動鬚）＋6 種互動行為（漫步、追蹤魚群睇魚、輕拍玻璃、伸懶腰、三層橡木架跳上跳落與缸頂輕點水面激起漣漪及氣泡），配合 `RoomEnvironment` IBL 光照及「流暢省電 Low」模式自動節流降級
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
   - **登入與資料庫**：Firebase Authentication（Google Sign-In，`prompt: 'select_account'` 彈窗揀帳號）+ Cloud Firestore（Hong Kong / `asia-east2`）
@@ -65,11 +65,10 @@
   - 於 `src/state.js`、`src/fishpedia.js`、`src/i18n.js` 新增 `betta`（`$120`／基礎 `$7`）及 `puffer`（`$200`／基礎 `$12`），集齊魚種成就更新為 8 種，並同步更新 `firestore.rules`
   - 於 `src/fish.js` 實作鬥魚真 3D 雙層流體波浪半月尾／背／臀／腹飄帶（預配置 `Float32Array`、零每幀分配）與雞泡魚深墨綠斑紋＋搞笑門牙嘴臉＋雙色超長尖刺及模式 B 狀態機（脹 5 秒＋冷卻 20 秒，純娛樂防刷錢）
   - 於 `src/audio.js` 與 `src/main.js` 加入雞泡魚發脹／縮氣音效、氣泡特效及非查看模式下點擊觸發發脹互動
-- [ ] **第 14 步（進行中 WIP — 背景 3D 橘貓預覽 Demo 與 Tripo AI 畫質升級）**：
-  - 已建立獨立本機工具 `scripts/tripo-gen.mjs`（支援 Tripo3D OpenAPI v3 查餘額、生成 `.glb`、自動綁骨檢測與斷點紀錄）並於 `.gitignore` 加入 `.env` / `.env.*` / `*.key` 隔離本機金鑰
-  - 已生成「左右對稱、頭頸望正前方」之四足高模橘貓 `assets/models/orange_cat_sym_raw.glb`（約 `11,566` 三角面），並於 `demo-orange-cat.src.js` 實作 **19 條解剖骨骼 `THREE.SkinnedMesh`**（獨立 `spineFront`、`spineBack`、`neck`、`head` 及四肢 3 段關節），透過真實中線分割（`zMidFront=0.030` / `zMidBack=0.032`）與 **4 次拉普拉斯網格邊權重平滑（Laplacian Weight Smoothing）** 消除腳內側撕裂
-  - 已於 `demo-orange-cat.html` 接駁 `RoomEnvironment` IBL 光照、GPU `onBeforeCompile` 面部微動作（自然眨眼＋雙連眨、非對稱可愛擺耳、微風動鬚）及全套自然行為（望正前方漫步、貼近玻璃拍打、伸懶腰、缸頂輕點水面撈魚、跳落／跳上檯），並依需求移除「反肚皮瞓覺」
-  - 待下一步：可視需要壓縮 `orange_cat_sym_raw.glb` 貼圖／幾何後正式併入 `src/room.js`（並於「流暢省電 Low」模式做好降級保護維持 60 FPS）及清理預覽檔
+- [x] **第 14 步（v1.2.8 橘貓 GLB 壓縮與正式併入主遊戲房間）**：
+  - 建立 `scripts/compress-cat-glb.ps1`（`.NET System.Drawing` `HighQualityBicubic`），將 `orange_cat_sym_raw.glb` 重打包為 `assets/models/orange_cat.glb`（`3,541.7 KB -> 530.0 KB`，縮減 **85.0%**，Color `1024×1024` JPEG Q82、ORM `512×512` JPEG Q76、NormalGL `512×512` JPEG Q86，4-byte 對齊 GLB 2.0 結構），並刪除冗餘原檔
+  - 新增 `src/cat.js`（`RoomOrangeCat`）：19 條解剖骨骼 `THREE.SkinnedMesh`＋4 次拉普拉斯權重平滑＋GPU `onBeforeCompile` 面部微動作（自然眨眼／雙連眨、擺耳、動鬚），支援 `walk`、`watch`（追蹤 `fishEntities` 游動）、`tap_glass`、`stretch`、`dip_paw`（觸發水面漣漪及氣泡）與 `jump_off`/`jump_on`，並支援 `file://` 優雅跳過與「流暢省電 Low」模式節流降級
+  - 更新 `src/room.js` 新增魚缸右側三層橡木貓爬架（首層休憇平台 `y = -2.35` 完全高於底部商店欄，頂層 `y = 3.92` 供輕點水面）及 4 組共用池化水面漣漪；更新 `src/main.js` 接駁 `RoomEnvironment` IBL（High 模式開啟／Low 模式自動關閉）及 `index.html`（`?v=1.2.8`），同步更新 `demo-orange-cat.src.js` 指向 `orange_cat.glb` 並重新打包 `bundle.js` 與 `demo-orange-cat-bundle.js`
 
 ---
 
@@ -89,7 +88,7 @@
 - **資產自託管與防錯降級**：所有 `.glb` 與貼圖必須下載後放入儲存庫內自託管（`assets/models/`），**嚴禁程式碼動態外連未知第三方網址**，避免防盜鏈、死鏈或供應鏈風險；同時須保留 `file://` 本機雙擊開檔受 CORS 限制時的優雅降級處理（確保離線不死機）。
 
 ### 4.4 下次接力第一步
-1. （可選）將 `assets/models/orange_cat_sym_raw.glb` 壓縮至 1 MB 內並正式併入 `src/room.js`（搭配「流暢省電 Low」模式降級保護）。
+1. 確認本機測試 `http://localhost:8765/` 滿意後，將 `v1.2.8` 變更 Commit 並推送至 `origin/main` 更新 GitHub Pages。
 2. 若需用現有餘額（US\$1.50）生成更多魚類或擺設，可於本機 `.env.local` 設定 `TRIPO_API_KEY` 後使用 `scripts/tripo-gen.mjs`。
 3. 別忘記執行 **第 2 節 Step F**：登入 Firebase Console → Firestore → Rules 發布已更新至 8 個魚種之 `firestore.rules`。
 

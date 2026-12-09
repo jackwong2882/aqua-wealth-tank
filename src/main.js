@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   TANK_BOUNDS,
   FISH_SPECIES,
@@ -160,6 +161,11 @@ class FishTankGame {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.container.appendChild(this.renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this._roomEnvTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    this.scene.environment = this.prefs.graphicsQuality === 'low' ? null : this._roomEnvTex;
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -325,6 +331,9 @@ class FishTankGame {
     }
     if (this.room) {
       this.room.setGraphicsQuality(this.prefs.graphicsQuality);
+    }
+    if (this.scene && this._roomEnvTex) {
+      this.scene.environment = isLow ? null : this._roomEnvTex;
     }
   }
 
@@ -1411,7 +1420,10 @@ class FishTankGame {
     }
 
     // Update tank environment & cozy room backdrop
-    this.room?.update(dt, elapsed);
+    this.room?.update(dt, elapsed, {
+      fishEntities: this.fishEntities,
+      onDipWater: (x, y, z) => this.tank?.spawnBubble(x, y, z, 0.45, 1.0),
+    });
     this.tank.update(dt, elapsed, {
       equipment: this.state.equipment,
       coins: this.items.coins,
