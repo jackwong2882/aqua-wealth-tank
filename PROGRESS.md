@@ -7,9 +7,9 @@
 
 ## 1. 最新狀態總覽
 - **最後更新日期**：2026-12-11
-- **目前主線功能**：v1.3.0 — 介面大重整（手機雙行精簡 HUD＋高畫質抗過曝調光＋投糧收費經濟平衡＋魚隻自訂改名懸浮標籤＋賣魚價值重構＋圖鑑 8 魚種修復）
-- **目前階段**：已完成實作、重新打包、桌面（`1440×900`）與手機（`390×844`）實機驗收並推送至 `origin/main`（`firestore.rules` 已擴充允許魚隻選填 `name` 欄位，記得於 Firebase Console 貼上發布新版規則）
-- **最新完成重點**：修正 `src/state.js` 圖鑑上限誤截 `6` 隻導致部分魚種未解鎖的 Bug、為高畫質模式加入 `environmentIntensity = 0.22` 與 `toneMappingExposure = 0.96` 防止過曝、實作投糧按粒收費與零元救濟機制、將賣魚收益調升至 `30%–110%` 並加入「騰出名額／滿級獲利」說明、以及於 `查看魚隻` 加入自動選魚、左右切換與 3D 懸浮自訂魚名標籤
+- **目前主線功能**：v1.4.0 — 自然水草造景升級（Tripo AI 青苔沉木主景＋Three.js GPU 隨水飄動水草與青苔石生態）
+- **目前階段**：已完成製作、壓縮、魚隻與寄居蟹立體避障修復、Node 物理測試及實機驗收，並已推送至 `origin/main`（`firestore.rules` 已擴充允許魚隻選填 `name` 欄位，記得於 Firebase Console 貼上發布新版規則）
+- **最新完成重點**：使用 Tripo AI 生成並壓縮 `assets/models/aquascape_driftwood.glb`（`3,368.4 KB -> 605.0 KB`，縮減 `82.0%`，自動裁除方盒底座），並建立 [src/aquascape.js](file:///C:/Users/jackw/.gemini/antigravity/scratch/aqua-wealth-tank/src/aquascape.js) 實作單 Draw Call `InstancedMesh` 苦草／亞馬遜皇冠草／小榕／前景莫絲草皮與 GPU Vertex Shader 隨水擺動，免費自帶基礎綠意並於購買「珊瑚礁及海草林」時自動變得更茂盛且伴隨水草微氣泡
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
   - **登入與資料庫**：Firebase Authentication（Google Sign-In，`prompt: 'select_account'` 彈窗揀帳號）+ Cloud Firestore（Hong Kong / `asia-east2`）
@@ -75,6 +75,10 @@
   - **商店互動修正**：收合商店時清除分頁高亮，點擊任何分頁自動展開商店；加入左右箭嘴按鈕（`‹` / `›`）及自動禁用狀態方便瀏覽
   - **投糧收費與賣魚重構**：投糧改為按粒扣錢（`$1 / $2 / $4 / $7`，顯示 `-$N` 飄字；餘額不足且無金幣魚糧時提供 1 粒免費救濟魚片防卡死）；賣魚價格調整為 `30%–110%`（隨等級＋飼養時間提升）並於資訊卡顯示百分比及「騰出名額／滿級獲利」用途說明
   - **查看魚隻升級＋自訂魚名＋圖鑑 Bug 修復**：點選 `🔍 查看魚隻` 即時打開資訊卡並預設選中首條魚，新增 `◀ / ▶` 上一條／下一條切換；支援自訂改名（最多 16 字）及於 3D 魚身上方懸浮顯示高對比魚名標籤（可於設定開關）；修復 `src/state.js` `sanitizeState` 誤 `.slice(0, 6)` 截斷第 7、8 隻魚圖鑑之 Bug
+- [x] **第 16 步（v1.4.0 方案 B 自然水草造景升級）**：
+  - 使用 Tripo AI 生成並透過 `scripts/compress-cat-glb.ps1` 壓縮 `assets/models/aquascape_driftwood.glb`（`3,368.4 KB -> 605.0 KB`，`-82.0%`；尚餘 **US\$1.30 / 130 credits**），載入時自動裁除方盒底座並精準平放於沙床
+  - 新增 `src/aquascape.js`（`NaturalAquascape`）：繪製 512×512 葉脈透光貼圖，以 `InstancedMesh`＋GPU Vertex Shader 水流擺動打造苦草、亞馬遜皇冠草／小榕、前景莫絲草皮與青苔青龍石；並整合入 `src/tank.js` 取代舊積木海草、支援購買「珊瑚礁及海草林」分階茂盛生長及寄居蟹避障（`index.html` 升至 `?v=1.4.0`）
+  - 加入立體魚群防穿模與水草防卡死機制（`src/fish.js`：`swimObstacles` 3D 避障、玻璃牆防夾內推與 1.2 秒自動脫困），並重新拉開珊瑚通道配合寄居蟹 `orbitDir`／`detourTimer` 防震盪繞道（`src/tank.js`）
 
 ---
 
@@ -87,7 +91,7 @@
 
 ### 4.2 Tripo AI 實測經驗與目前狀態
 - **Tripo API 實測**：已建立 `scripts/tripo-gen.mjs` 串接 OpenAPI v3；實測發現 Tripo v2.5 四足自動綁骨容易遺漏或誤綁其中一隻前腳，因此最終採用 **Tripo AI 高質四足外型 `.glb` ＋ Three.js 自建 19 骨解剖骨架（`SkinnedMesh`）＋ GPU Shader 面部微動作** 混合方案，兼顧電影級外型、百分百對稱步態與單一 Draw Call 60 FPS 效能。
-- **目前 API 餘額**：尚餘 **US\$1.50**（`150` credits），已透過 `.gitignore` 嚴格隔離 `.env.local` 不會上載至 GitHub，可留待日後生成精緻魚類或魚缸擺設。
+- **目前 API 餘額**：尚餘 **US\$1.30**（`130` credits），已透過 `.gitignore` 嚴格隔離 `.env.local` 不會上載至 GitHub，可留待日後生成精緻魚類或魚缸擺設。
 
 ### 4.3 目標規格與安全性把關
 - **模型與壓縮規格**：單隻橘貓控制於 **5,000–15,000 triangles**（現為 `11,566` 面）；正式併入主遊戲前建議將貼圖縮至 **≤ `1024×1024`** 並經 Draco / Meshopt 壓縮至 **200 KB–1 MB**；若日後替換魚種，建議單種魚 **≤ 2,000 triangles** 並共用 Geometry / Material。

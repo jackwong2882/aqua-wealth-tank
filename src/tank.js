@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TANK_BOUNDS } from './state.js';
+import { NaturalAquascape } from './aquascape.js';
 
 /**
  * Builds and animates the 3D aquarium tank, water surface, sandbed, ambient bubbles,
@@ -51,6 +52,11 @@ export class AquariumTank {
     this._buildSandbed();
     this._buildWaterEffects();
     this._seedAmbientBubbles();
+
+    this.aquascape = new NaturalAquascape(this.group);
+    this.baseObstacles = this.aquascape.getBaseObstacles();
+    this.floorObstacles = [...this.baseObstacles];
+    this.swimObstacles = [...this.aquascape.getSwimObstacles()];
   }
 
   _buildTankStructure() {
@@ -348,6 +354,7 @@ export class AquariumTank {
   setGraphicsQuality(quality) {
     this.graphicsQuality = quality === 'low' ? 'low' : 'high';
     const isLow = this.graphicsQuality === 'low';
+    this.aquascape?.setGraphicsQuality(this.graphicsQuality);
     if (this.causticMat) {
       this.causticMat.opacity = isLow ? 0.2 : 0.42;
     }
@@ -391,12 +398,14 @@ export class AquariumTank {
 
     this.kelpBlades = [];
     this.crabs = [];
-    this.floorObstacles = [];
+    this.floorObstacles = [...this.baseObstacles];
+    this.swimObstacles = [...this.aquascape.getSwimObstacles()];
     this.chest = null;
     this.ledBar = null;
     this.ledStripMat = null;
     this.heaterGlowMat = null;
 
+    this.aquascape?.setReefTier(equipment.reefDecor || 0);
     if (equipment.airStone > 0) this._buildAirStone(equipment.airStone);
     if (equipment.reefDecor > 0) this._buildReefDecor(equipment.reefDecor);
     if (equipment.ledLamp > 0) this._buildLedLamp(equipment.ledLamp);
@@ -429,6 +438,7 @@ export class AquariumTank {
     base.position.set(baseX, sandY + 0.18, baseZ);
     g.add(base);
     this.floorObstacles.push({ x: baseX, z: baseZ, r: 0.72 });
+    this.swimObstacles.push({ x: baseX, z: baseZ, r: 0.68, yMax: sandY + 2.4 });
 
     const sponge = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.9 + tier * 0.25, 16), stoneMat);
     sponge.position.set(baseX, sandY + 0.75, baseZ);
@@ -459,49 +469,16 @@ export class AquariumTank {
     const g = this.equipmentGroups.reefDecor;
     const { sandY } = TANK_BOUNDS;
 
-    const kelpSpots = [
-      [-5.2, -2.4, 5, 0x1fbf75],
-      [-4.4, -2.7, 6, 0x28d989],
-      [4.8, -2.5, 5, 0x19a86b],
-    ];
-    if (tier >= 2) {
-      kelpSpots.push([-1.8, -2.9, 7, 0x2ee092], [2.4, -2.8, 6, 0x1fbf75]);
-    }
-    if (tier >= 3) {
-      kelpSpots.push([5.4, -1.3, 6, 0x3bf2a3], [-5.5, 0.8, 5, 0x22c77e]);
-    }
-
-    kelpSpots.forEach(([x, z, segments, color], idx) => {
-      const kelpRoot = new THREE.Group();
-      kelpRoot.position.set(x, sandY + 0.05, z);
-      for (let s = 0; s < segments; s++) {
-        const blade = new THREE.Mesh(
-          new THREE.BoxGeometry(0.16, 0.55, 0.05),
-          new THREE.MeshStandardMaterial({
-            color,
-            roughness: 0.65,
-            emissive: 0x052818,
-          })
-        );
-        blade.position.y = s * 0.46 + 0.25;
-        blade.rotation.y = s * 0.35;
-        kelpRoot.add(blade);
-        this.kelpBlades.push({ mesh: blade, phase: idx * 0.9 + s * 0.45, seg: s });
-      }
-      g.add(kelpRoot);
-      this.floorObstacles.push({ x, z, r: 0.42 });
-    });
-
-    // Coral mounds & branches
+    // Coral mounds & branches (spaced cleanly with >= 1.0-unit corridors for collector crabs)
     const coralConfigs = [
-      { x: -3.2, z: -1.6, color: 0xff5f8f, scale: 1.0 },
-      { x: 1.5, z: -2.2, color: 0xff9f45, scale: 0.95 },
+      { x: -5.4, z: 0.55, color: 0xff5f8f, scale: 0.92 },
+      { x: 3.55, z: -2.9, color: 0xff9f45, scale: 0.9 },
     ];
     if (tier >= 2) {
-      coralConfigs.push({ x: 3.6, z: 1.2, color: 0xb967ff, scale: 1.05 });
+      coralConfigs.push({ x: 5.45, z: 1.65, color: 0xb967ff, scale: 0.92 });
     }
     if (tier >= 3) {
-      coralConfigs.push({ x: -0.4, z: -1.2, color: 0x3ef0d0, scale: 1.2 });
+      coralConfigs.push({ x: 1.05, z: -3.05, color: 0x3ef0d0, scale: 0.9 });
     }
 
     coralConfigs.forEach((cfg) => {
@@ -527,7 +504,7 @@ export class AquariumTank {
       }
       coral.scale.setScalar(cfg.scale);
       g.add(coral);
-      this.floorObstacles.push({ x: cfg.x, z: cfg.z, r: 0.68 * cfg.scale });
+      this.floorObstacles.push({ x: cfg.x, z: cfg.z, r: 0.52 * cfg.scale });
     });
   }
 
@@ -624,6 +601,7 @@ export class AquariumTank {
 
     this.chest = { group: chestGroup, lidPivot, tier };
     this.floorObstacles.push({ x: 3.2, z: -0.4, r: 0.96 * chestScale });
+    this.swimObstacles.push({ x: 3.2, z: -0.4, r: 0.92 * chestScale, yMax: sandY + 1.15 * chestScale });
   }
 
   _isSandPointBlocked(x, z, radius = 0.52) {
@@ -731,11 +709,16 @@ export class AquariumTank {
       this.crabs.push({
         mesh: crab,
         legs,
-        radius: 0.48,
+        radius: 0.40,
         speed: tier >= 2 ? 3.4 : 2.35,
         wanderTarget: this._findClearSandPoint(0.55),
         phase: i * 2.1,
         stuckTimer: 0,
+        lastProgressX: startPos.x,
+        lastProgressZ: startPos.z,
+        progressTimer: 0,
+        detourTimer: 0,
+        orbitDir: i % 2 === 0 ? 1 : -1,
       });
     }
   }
@@ -756,6 +739,7 @@ export class AquariumTank {
     tube.position.set(halfW - 0.65, sandY + 1.65, -halfD + 0.45);
     g.add(tube);
     this.floorObstacles.push({ x: tube.position.x, z: tube.position.z, r: 0.45 });
+    this.swimObstacles.push({ x: tube.position.x, z: tube.position.z, r: 0.42, yMax: sandY + 3.0 });
 
     this.heaterGlowMat = new THREE.MeshBasicMaterial({
       color: tier >= 2 ? 0xff7730 : 0xff5a20,
@@ -851,9 +835,17 @@ export class AquariumTank {
       }
     }
 
-    // 5. Swaying kelp
-    for (const k of this.kelpBlades) {
-      k.mesh.rotation.z = Math.sin(elapsed * 1.6 + k.phase) * (0.08 + k.seg * 0.025);
+    // 5. GPU-swaying NaturalAquascape & gentle plant oxygen pearling bubbles
+    this.aquascape?.update(dt, elapsed);
+    if (this.graphicsQuality !== 'low' && equipment.reefDecor > 0 && Math.random() < dt * 1.4) {
+      const side = Math.random() < 0.5 ? -4.8 : 4.8;
+      this.spawnBubble(
+        side + (Math.random() - 0.5) * 1.4,
+        TANK_BOUNDS.sandY + 0.7 + Math.random() * 1.1,
+        -2.2 + (Math.random() - 0.5) * 1.2,
+        0.38,
+        1.15
+      );
     }
 
     // 6. Sunken treasure chest bonus cycle
@@ -883,15 +875,21 @@ export class AquariumTank {
     const maxCrabZ = TANK_BOUNDS.halfD - 0.72;
 
     for (const crab of this.crabs) {
+      if (crab.detourTimer > 0) {
+        crab.detourTimer = Math.max(0, crab.detourTimer - dt);
+      }
+
       let targetCoin = null;
       let bestDist = Infinity;
-      for (const coin of coins) {
-        if (coin.collected) continue;
-        if (coin.mesh.position.y < TANK_BOUNDS.sandY + 1.8) {
-          const d = crab.mesh.position.distanceTo(coin.mesh.position);
-          if (d < bestDist) {
-            bestDist = d;
-            targetCoin = coin;
+      if (crab.detourTimer <= 0) {
+        for (const coin of coins) {
+          if (coin.collected) continue;
+          if (coin.mesh.position.y < TANK_BOUNDS.sandY + 1.8) {
+            const d = crab.mesh.position.distanceTo(coin.mesh.position);
+            if (d < bestDist) {
+              bestDist = d;
+              targetCoin = coin;
+            }
           }
         }
       }
@@ -910,17 +908,18 @@ export class AquariumTank {
           const ox = crab.mesh.position.x - obs.x;
           const oz = crab.mesh.position.z - obs.z;
           const oDist = Math.hypot(ox, oz);
-          const safeDist = obs.r + crab.radius + 0.55;
+          const safeDist = obs.r + crab.radius + 0.38;
           if (oDist < safeDist && oDist > 0.0001) {
             const nx = ox / oDist;
             const nz = oz / oDist;
             const strength = (safeDist - oDist) / safeDist;
-            // Choose tangent direction aligned with goal so crab curves smoothly around props
+            // Choose tangent direction; commit to crab.orbitDir when approaching head-on
             const tx1 = -nz;
             const tz1 = nx;
-            const side = tx1 * dirX + tz1 * dirZ >= 0 ? 1 : -1;
-            dirX += (nx * 1.4 + tx1 * side * 1.35) * strength;
-            dirZ += (nz * 1.4 + tz1 * side * 1.35) * strength;
+            const dotT = tx1 * dirX + tz1 * dirZ;
+            const side = Math.abs(dotT) < 0.25 ? crab.orbitDir : (dotT >= 0 ? 1 : -1);
+            dirX += (nx * 1.15 + tx1 * side * 1.55) * strength;
+            dirZ += (nz * 1.15 + tz1 * side * 1.55) * strength;
           }
         }
 
@@ -969,19 +968,25 @@ export class AquariumTank {
         crab.mesh.rotation.y = Math.atan2(dirX, dirZ);
         crab.mesh.position.y = TANK_BOUNDS.sandY + 0.08 + Math.abs(Math.sin(elapsed * 14 + crab.phase)) * 0.035;
 
-        const movedDist = Math.hypot(crab.mesh.position.x - prevX, crab.mesh.position.z - prevZ);
-        if (movedDist < step * 0.25) {
-          crab.stuckTimer += dt;
-          if (crab.stuckTimer > 1.1) {
-            crab.stuckTimer = 0;
-            if (targetCoin && dist < 1.5) {
+        // Oscillation-proof net displacement check every 0.9s
+        crab.progressTimer += dt;
+        if (crab.progressTimer >= 0.9) {
+          const netMoved = Math.hypot(
+            crab.mesh.position.x - crab.lastProgressX,
+            crab.mesh.position.z - crab.lastProgressZ
+          );
+          crab.lastProgressX = crab.mesh.position.x;
+          crab.lastProgressZ = crab.mesh.position.z;
+          crab.progressTimer = 0;
+          if (netMoved < 0.35) {
+            if (targetCoin && dist < 1.65) {
               onCollectCoin(targetCoin, true);
             } else {
-              crab.wanderTarget.copy(this._findClearSandPoint(0.55));
+              crab.orbitDir *= -1;
+              crab.detourTimer = 1.6;
+              crab.wanderTarget.copy(this._findClearSandPoint(0.65));
             }
           }
-        } else {
-          crab.stuckTimer = 0;
         }
 
         if (crab.legs) {

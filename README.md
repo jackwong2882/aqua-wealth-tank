@@ -20,7 +20,8 @@ An interactive 3D Three.js aquarium game where you feed sculpted 3D fish, collec
 - **Right-Drag**: Orbit 3D camera
 - **Scroll wheel**: Zoom in / out
 
-## Features (v1.3.0)
+## Features (v1.4.0)
+- **Lush Planted Aquascape (`src/aquascape.js`, `assets/models/aquascape_driftwood.glb`)**: Natural sunken mossy driftwood & Seiryu rock centerpiece paired with GPU-swaying Vallisneria, Amazon Swords, Rotala stems, and foreground moss tufts (base greenery included free and grows lusher with Coral Reef upgrades).
 - **Fish Inspector, Custom Names & Meaningful Resale**: Toggling `🔍 Fish Info` immediately opens the inspector with `◀ / ▶` fish cycling, custom fish renaming (up to 16 chars) with crisp floating name tags over each fish, and age/level-scaled resale (`30%` up to `110%` at `Lv.5` + 20m).
 - **Balanced Feeding Economy & Responsive Mobile UI**: Dropping food costs `$1/$2/$4/$7` per pellet by food grade (with a free rescue flake if broke with no coins), plus a streamlined 2-row mobile HUD, shop left/right scroll arrows, and Reset moved safely into Settings with two-step confirmation.
 - **Interactive 3D Room Orange Tabby Cat (`src/cat.js`, `assets/models/orange_cat.glb`, 530 KB)**: High-detail Tripo AI orange tabby cat on a 3-step oak lounge & climbing perch beside the tank, featuring a 19-bone anatomical `SkinnedMesh` rig with 4-pass Laplacian weight smoothing, GPU facial micro-animations (blinking, ear wiggling, whisker fluttering), and 6 autonomous behaviors (walking, watching live fish, tapping glass, stretching, jumping between shelves, and lightly dipping a paw to create water ripples & bubbles). Automatically throttles in Low graphics mode and degrades gracefully on `file://`.
@@ -54,7 +55,8 @@ An interactive 3D Three.js aquarium game where you feed sculpted 3D fish, collec
 * **滑鼠右鍵按住拖曳**：360° 旋轉 3D 魚缸視角
 * **滑鼠滾輪**：放大 / 縮小視角
 
-### 遊戲特色與玩法（v1.3.0）
+### 遊戲特色與玩法（v1.4.0）
+- **自然水草造景生態（`src/aquascape.js`、`assets/models/aquascape_driftwood.glb`）**：高質青苔沉木連青龍石主景，配搭 GPU 隨水飄動苦草、亞馬遜皇冠草、宮廷草與前景莫絲草皮（免費自帶基礎綠意，購買「珊瑚礁及海草林」會變得更茂盛並冒出植物氧氣氣泡）。
 - **魚隻資訊卡升級、自訂魚名與高階賣魚獲利**：點擊 `🔍 查看魚隻` 即時開啟資訊卡並支援 `◀ / ▶` 切換魚隻、自訂魚名（最多 16 字）及 3D 魚身上方懸浮顯示高對比魚名標籤；賣魚可騰出魚缸名額或於培育至 `Lv.5` 熟成後以最高 `110%` 買入價賣出獲利。
 - **投糧收費平衡與手機雙行精簡介面**：投糧按粒收費（`$1/$2/$4/$7`，附零元救濟機制），頂部簡化並優化手機雙行佈局及預設收合商店，商店加入左右箭嘴捲動，重設進度安全移入設定彈窗並設兩步確認。
 0. **房間 3D 互動橘貓夥伴（`src/cat.js`、`assets/models/orange_cat.glb`，僅 530 KB）**：魚缸右側設有專屬三層橡木貓爬架，高模橘貓具備 19 條解剖骨骼、GPU 自然眨眼／擺耳／動鬚微動作，會自動漫步、追蹤魚群睇魚、輕拍玻璃逗魚、伸懶腰、跳上跳落，以及喺缸頂輕點水面激起漣漪同氣泡（已為「流暢省電 Low」模式自動節流降級及支援 `file://` 優雅跳過）。

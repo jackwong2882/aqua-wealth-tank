@@ -967,6 +967,8 @@ export class FishEntity {
 
     this.wanderTarget = this._randomTankPoint();
     this.wanderTimer = 1.5 + Math.random() * 2.5;
+    this._lastProgressPos = this.position.clone();
+    this._stuckTimer = 0;
 
     this.scene.add(this.group);
   }
@@ -1416,17 +1418,84 @@ export class FishEntity {
     this.bodyMat.emissiveIntensity = this.selected ? 0.38 : 0;
   }
 
-  _randomTankPoint(nearBottom = false) {
+  _isPointInsideObstacle(x, y, z, obstacles, clearance = 0.65) {
+    if (!obstacles) return false;
+    for (let i = 0; i < obstacles.length; i++) {
+      const obs = obstacles[i];
+      if (y < obs.yMax + clearance && Math.hypot(x - obs.x, z - obs.z) < obs.r + clearance) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _randomTankPoint(nearBottom = false, obstacles = null) {
     const padX = 1.15;
     const padZ = 1.05;
-    const y = nearBottom
-      ? TANK_BOUNDS.sandY + 0.58 + Math.random() * 0.55
-      : TANK_BOUNDS.sandY + 0.9 + Math.random() * (TANK_BOUNDS.waterTopY - TANK_BOUNDS.sandY - 1.6);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const y = nearBottom
+        ? TANK_BOUNDS.sandY + 0.58 + Math.random() * 0.55
+        : TANK_BOUNDS.sandY + 0.9 + Math.random() * (TANK_BOUNDS.waterTopY - TANK_BOUNDS.sandY - 1.6);
+      const x = (Math.random() - 0.5) * (TANK_BOUNDS.width - padX * 2);
+      const z = (Math.random() - 0.5) * (TANK_BOUNDS.depth - padZ * 2);
+      if (!this._isPointInsideObstacle(x, y, z, obstacles, 0.7)) {
+        return new THREE.Vector3(x, y, z);
+      }
+    }
     return new THREE.Vector3(
       (Math.random() - 0.5) * (TANK_BOUNDS.width - padX * 2),
-      y,
+      TANK_BOUNDS.waterTopY - 1.1,
       (Math.random() - 0.5) * (TANK_BOUNDS.depth - padZ * 2)
     );
+  }
+
+  pushOutOfObstacles(obstacles) {
+    if (!obstacles || obstacles.length === 0) return;
+    const fishR = Math.max(0.45, this.baseScale * 0.72);
+    const maxX = TANK_BOUNDS.halfW - 0.75;
+    const maxZ = TANK_BOUNDS.halfD - 0.75;
+
+    for (let i = 0; i < obstacles.length; i++) {
+      const obs = obstacles[i];
+      if (this.position.y >= obs.yMax + fishR * 0.75) continue;
+      const dx = this.position.x - obs.x;
+      const dz = this.position.z - obs.z;
+      const hDist = Math.hypot(dx, dz);
+      const minR = obs.r + fishR;
+      if (hDist >= minR) continue;
+
+      const overTopGap = obs.yMax + fishR * 0.75 - this.position.y;
+      const sideGap = minR - hDist;
+      const nx = hDist > 0.001 ? dx / hDist : 0;
+      const nz = hDist > 0.001 ? dz / hDist : 1;
+      const candX = obs.x + nx * minR;
+      const candZ = obs.z + nz * minR;
+      const hitsGlass = Math.abs(candX) > maxX - 0.15 || Math.abs(candZ) > maxZ - 0.15;
+
+      if ((overTopGap < sideGap * 0.95 || hitsGlass) && obs.yMax + fishR < TANK_BOUNDS.waterTopY - 0.35) {
+        this.position.y = obs.yMax + fishR * 0.75;
+        if (this.velocity.y < 0) this.velocity.y = Math.abs(this.velocity.y) * 0.5 + 0.35;
+      } else if (hitsGlass) {
+        // Steer inward toward open tank interior instead of wedging against glass wall
+        const inX = -obs.x;
+        const inZ = 1.0 - obs.z;
+        const inLen = Math.hypot(inX, inZ) || 1;
+        const ix = inX / inLen;
+        const iz = inZ / inLen;
+        this.position.x = obs.x + ix * minR;
+        this.position.z = obs.z + iz * minR;
+        this.velocity.x = ix * this.species.speed * 0.85;
+        this.velocity.z = iz * this.species.speed * 0.85;
+      } else {
+        this.position.x = candX;
+        this.position.z = candZ;
+        const vn = this.velocity.x * nx + this.velocity.z * nz;
+        if (vn < 0) {
+          this.velocity.x -= 1.45 * vn * nx;
+          this.velocity.z -= 1.45 * vn * nz;
+        }
+      }
+    }
   }
 
   isHungry() {
@@ -1466,7 +1535,7 @@ export class FishEntity {
     }
   }
 
-  update(dt, elapsed, { pellets, allFish, digestionSpeed, heaterTier, onEatPellet, onPooMoney, onLevelUp, onPufferDeflate }) {
+  update(dt, elapsed, { pellets, allFish, obstacles = null, digestionSpeed, heaterTier, onEatPellet, onPooMoney, onLevelUp, onPufferDeflate }) {
     this.ageSec += dt;
 
     // Hunger slowly drains
@@ -1489,6 +1558,9 @@ export class FishEntity {
       let bestDist = Infinity;
       for (const p of pellets) {
         if (p.eaten) continue;
+        if (this._isPointInsideObstacle(p.mesh.position.x, p.mesh.position.y, p.mesh.position.z, obstacles, 0.35)) {
+          continue;
+        }
         const d = this.position.distanceToSquared(p.mesh.position);
         if (d < bestDist) {
           bestDist = d;
@@ -1519,7 +1591,7 @@ export class FishEntity {
       if (this.restTimer <= 0 || this.isVeryHungry()) {
         this.behavior = 'wander';
         this.restCooldown = 8 + Math.random() * 14;
-        this.wanderTarget = this._randomTankPoint(false);
+        this.wanderTarget = this._randomTankPoint(false, obstacles);
         this.wanderTimer = 2.0 + Math.random() * 2.5;
       }
     } else {
@@ -1530,9 +1602,9 @@ export class FishEntity {
       if (this.restCooldown <= 0 && this.fullness > 0.4 && Math.random() < 0.45) {
         this.behavior = 'rest';
         this.restTimer = 3.2 + Math.random() * 3.5;
-        this.wanderTarget = this._randomTankPoint(true);
+        this.wanderTarget = this._randomTankPoint(true, obstacles);
       } else if (this.wanderTimer <= 0 || this.position.distanceTo(this.wanderTarget) < 0.95) {
-        this.wanderTarget = this._randomTankPoint(false);
+        this.wanderTarget = this._randomTankPoint(false, obstacles);
         // Smaller fish change direction more frequently; large fish glide longer arcs
         this.wanderTimer = (2.2 + Math.random() * 2.8) / agility;
       }
@@ -1583,13 +1655,67 @@ export class FishEntity {
       }
     }
 
+    // Smooth 3D obstacle avoidance (driftwood, rocks, filter, chest, heater)
+    const fishR = Math.max(0.45, this.baseScale * 0.72);
+    const maxX = TANK_BOUNDS.halfW - 0.75;
+    const maxZ = TANK_BOUNDS.halfD - 0.75;
+    if (obstacles && obstacles.length > 0) {
+      for (let i = 0; i < obstacles.length; i++) {
+        const obs = obstacles[i];
+        if (this.position.y >= obs.yMax + fishR + 0.35) continue;
+        const ox = this.position.x - obs.x;
+        const oz = this.position.z - obs.z;
+        const hDist = Math.hypot(ox, oz);
+        const safeR = obs.r + fishR + 0.85;
+        if (hDist < safeR && hDist > 0.0001) {
+          const strength = (safeR - hDist) / safeR;
+          const nx = ox / hDist;
+          const nz = oz / hDist;
+          const tx = -nz;
+          const tz = nx;
+          const side = tx * _tmpToTarget.x + tz * _tmpToTarget.z >= 0 ? 1 : -1;
+          const push = desiredSpeed * strength * 1.85;
+          _tmpToTarget.x += (nx * 1.15 + tx * side * 1.25) * push;
+          _tmpToTarget.z += (nz * 1.15 + tz * side * 1.25) * push;
+          _tmpToTarget.y += desiredSpeed * strength * 0.55;
+
+          // If obstacle is near back/side glass, bias outward push into open front-center water
+          if (obs.z - obs.r < -maxZ + 0.6 || Math.abs(obs.x) + obs.r > maxX - 0.6) {
+            _tmpToTarget.z += desiredSpeed * strength * 1.45;
+            _tmpToTarget.x += -Math.sign(obs.x || 1) * desiredSpeed * strength * 0.95;
+          }
+        }
+      }
+    }
+
     const baseSteer = targetPellet ? 5.2 : 2.0 * agility;
     this.velocity.lerp(_tmpToTarget, Math.min(1, dt * baseSteer));
     this.position.addScaledVector(this.velocity, dt);
+    this.pushOutOfObstacles(obstacles);
+
+    // Anti-stuck guard: if a wandering/chasing fish barely moves over 1.2s, steer to open water
+    if (this.behavior !== 'rest') {
+      this._stuckTimer += dt;
+      if (this._stuckTimer >= 1.2) {
+        const moved = this.position.distanceTo(this._lastProgressPos);
+        this._lastProgressPos.copy(this.position);
+        this._stuckTimer = 0;
+        if (moved < 0.22) {
+          this.wanderTarget.set(
+            (Math.random() - 0.5) * 7.0,
+            TANK_BOUNDS.sandY + 2.6 + Math.random() * (TANK_BOUNDS.waterTopY - TANK_BOUNDS.sandY - 3.5),
+            -0.4 + Math.random() * 2.6
+          );
+          _tmpToTarget.subVectors(this.wanderTarget, this.position).normalize().multiplyScalar(desiredSpeed);
+          this.velocity.copy(_tmpToTarget);
+        }
+      }
+    } else {
+      this._stuckTimer = 0;
+      this._lastProgressPos.copy(this.position);
+    }
 
     // Keep safely inside aquarium glass bounds
-    const maxX = TANK_BOUNDS.halfW - 0.75;
-    const maxZ = TANK_BOUNDS.halfD - 0.75;
     const minY = TANK_BOUNDS.sandY + 0.55;
     const maxY = TANK_BOUNDS.waterTopY - 0.5;
 

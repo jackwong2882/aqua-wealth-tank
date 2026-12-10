@@ -223,7 +223,9 @@ class FishTankGame {
     for (const f of this.fishEntities) f.dispose();
     this.fishEntities = [];
     for (const fData of this.state.fish) {
-      this.fishEntities.push(new FishEntity(this.scene, fData));
+      const entity = new FishEntity(this.scene, fData);
+      entity.pushOutOfObstacles(this.tank?.swimObstacles);
+      this.fishEntities.push(entity);
     }
   }
 
@@ -1458,6 +1460,7 @@ class FishTankGame {
       this.fishpedia?.setUnreadBadge(true);
     }
     const entity = new FishEntity(this.scene, fishData);
+    entity.pushOutOfObstacles(this.tank?.swimObstacles);
     this.fishEntities.push(entity);
     this._syncFishLabelElements();
 
@@ -1604,6 +1607,7 @@ class FishTankGame {
       fish.update(dt, elapsed, {
         pellets: this.items.pellets,
         allFish: this.fishEntities,
+        obstacles: this.tank.swimObstacles,
         digestionSpeed,
         heaterTier: this.state.equipment.heater,
         onEatPellet: (f, pellet, onLvlUp) => {
