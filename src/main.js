@@ -15,10 +15,13 @@ import {
   hasMeaningfulProgress,
   areSavesEquivalent,
   getFishSellPrice,
+  getFishSellPercent,
   getFoodMultiplier,
   getReefMultiplier,
   getDigestionSpeed,
   getPelletsPerClick,
+  getFoodCostPerPellet,
+  sanitizeFishName,
 } from './state.js';
 import { sound } from './audio.js';
 import { AquariumTank } from './tank.js';
@@ -94,6 +97,10 @@ class FishTankGame {
 
     this.container = document.getElementById('canvas-container');
     this.floatingLayer = document.getElementById('floating-layer');
+    this.fishLabelsLayer = document.getElementById('fish-labels-layer');
+    this._fishLabelEls = new Map();
+    this._tmpLabelPos = new THREE.Vector3();
+    this._labelFrameCounter = 0;
 
     this._initScene();
     this._initLighting();
@@ -106,6 +113,7 @@ class FishTankGame {
     this.items = new ItemManager(this.scene);
     this.fishEntities = [];
     this._spawnSavedFish();
+    this._syncFishLabelElements();
 
     this.shop = new ShopUI({
       onBuyFish: (id) => this.buyFish(id),
@@ -159,13 +167,14 @@ class FishTankGame {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = this.prefs.graphicsQuality === 'low' ? 1.04 : 0.96;
     this.container.appendChild(this.renderer.domElement);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this._roomEnvTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
     this.scene.environment = this.prefs.graphicsQuality === 'low' ? null : this._roomEnvTex;
+    this.scene.environmentIntensity = 0.22;
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -261,37 +270,12 @@ class FishTankGame {
       this._persistState({ immediateCloud: false });
     });
 
-    // Sound mute
-    const soundBtn = document.getElementById('btn-sound');
-    if (soundBtn) {
-      soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
-      soundBtn.addEventListener('click', () => {
-        this.state.muted = !this.state.muted;
-        sound.setMuted(this.state.muted);
-        soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
-        this._renderSettingsUI();
-        this._persistState({ immediateCloud: false });
-      });
-    }
-
     // Hint dismiss
     document.getElementById('btn-dismiss-hint')?.addEventListener('click', () => {
       this.prefs.showHints = false;
       savePrefs(this.prefs);
       this._applyHintVisibility();
       this._renderSettingsUI();
-    });
-
-    // Reset Tank
-    document.getElementById('btn-reset')?.addEventListener('click', () => {
-      const msg = this.currentUser ? t('confirm.resetCloud') : t('confirm.resetLocal');
-      if (!window.confirm(msg)) return;
-
-      const activeUid = this.currentUser ? this.currentUser.uid : null;
-      clearSavedState(activeUid);
-      this._applyState(createInitialState());
-      this._persistState({ immediateCloud: true });
-      this.shop.showToast(t('toast.resetDone'));
     });
   }
 
@@ -304,13 +288,12 @@ class FishTankGame {
     this.selectFish(null);
 
     sound.setMuted(Boolean(this.state.muted));
-    const soundBtn = document.getElementById('btn-sound');
-    if (soundBtn) soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
     this._renderSettingsUI();
 
     this.tank.syncEquipment(this.state.equipment);
     this.tank.setGraphicsQuality(this.prefs.graphicsQuality);
     this._spawnSavedFish();
+    this._syncFishLabelElements();
     this._applyLightMode(this.state.lightMode || 'daylight');
     this.shop.render(this.state);
     this.fishpedia?.render(this.state);
@@ -322,6 +305,7 @@ class FishTankGame {
     if (this.renderer) {
       this.renderer.setPixelRatio(isLow ? 1 : Math.min(window.devicePixelRatio, 2));
       this.renderer.shadowMap.enabled = !isLow;
+      this.renderer.toneMappingExposure = isLow ? 1.04 : 0.96;
     }
     if (this.keyLight) {
       this.keyLight.castShadow = !isLow;
@@ -334,6 +318,10 @@ class FishTankGame {
     }
     if (this.scene && this._roomEnvTex) {
       this.scene.environment = isLow ? null : this._roomEnvTex;
+      this.scene.environmentIntensity = 0.22;
+    }
+    if (this.ambientLight && this.state) {
+      this._applyLightMode(this.state.lightMode || 'daylight');
     }
   }
 
@@ -397,6 +385,12 @@ class FishTankGame {
     this.btnQualityLow = document.getElementById('btn-quality-low');
     this.btnSettingFloating = document.getElementById('btn-setting-floating');
     this.btnSettingHints = document.getElementById('btn-setting-hints');
+    this.btnSettingFishNames = document.getElementById('btn-setting-fish-names');
+    this.btnReset = document.getElementById('btn-reset');
+    this.resetConfirmBox = document.getElementById('reset-confirm-box');
+    this.resetConfirmText = document.getElementById('reset-confirm-text');
+    this.btnResetCancel = document.getElementById('btn-reset-cancel');
+    this.btnResetConfirm = document.getElementById('btn-reset-confirm');
     this.settingsFpsPill = document.getElementById('settings-fps-pill');
     this.settingsFpsValue = document.getElementById('settings-fps-value');
     this.settingsFpsMs = document.getElementById('settings-fps-ms');
@@ -404,6 +398,7 @@ class FishTankGame {
 
     const closeSettings = () => {
       this.settingsModal.classList.add('hidden');
+      this.resetConfirmBox?.classList.add('hidden');
     };
     this._closeSettingsModal = closeSettings;
 
@@ -436,8 +431,6 @@ class FishTankGame {
     this.btnSettingSound.addEventListener('click', () => {
       this.state.muted = !this.state.muted;
       sound.setMuted(this.state.muted);
-      const soundBtn = document.getElementById('btn-sound');
-      if (soundBtn) soundBtn.textContent = this.state.muted ? '🔇' : '🔊';
       this._renderSettingsUI();
       this._persistState({ immediateCloud: false });
       if (!this.state.muted) sound.playVolumePreview();
@@ -495,6 +488,36 @@ class FishTankGame {
       this._applyHintVisibility();
       this._renderSettingsUI();
     });
+
+    this.btnSettingFishNames?.addEventListener('click', () => {
+      this.prefs.showFishNames = !this.prefs.showFishNames;
+      savePrefs(this.prefs);
+      this._syncFishLabelElements();
+      this._renderSettingsUI();
+    });
+
+    this.btnReset?.addEventListener('click', () => {
+      if (!this.resetConfirmBox || !this.resetConfirmText) return;
+      this.resetConfirmText.textContent = this.currentUser
+        ? t('settings.resetWarnCloud')
+        : t('settings.resetWarnLocal');
+      this.resetConfirmBox.classList.remove('hidden');
+      this.resetConfirmBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+
+    this.btnResetCancel?.addEventListener('click', () => {
+      this.resetConfirmBox?.classList.add('hidden');
+    });
+
+    this.btnResetConfirm?.addEventListener('click', () => {
+      const activeUid = this.currentUser ? this.currentUser.uid : null;
+      clearSavedState(activeUid);
+      this._applyState(createInitialState());
+      this._persistState({ immediateCloud: true });
+      this.resetConfirmBox?.classList.add('hidden');
+      closeSettings();
+      this.shop.showToast(t('toast.resetDone'));
+    });
   }
 
   _renderSettingsUI() {
@@ -537,6 +560,12 @@ class FishTankGame {
     this.btnSettingHints.classList.toggle('on', this.prefs.showHints);
     this.btnSettingHints.setAttribute('aria-pressed', String(this.prefs.showHints));
     this.btnSettingHints.textContent = this.prefs.showHints ? onLabel : offLabel;
+
+    if (this.btnSettingFishNames) {
+      this.btnSettingFishNames.classList.toggle('on', this.prefs.showFishNames);
+      this.btnSettingFishNames.setAttribute('aria-pressed', String(this.prefs.showFishNames));
+      this.btnSettingFishNames.textContent = this.prefs.showFishNames ? onLabel : offLabel;
+    }
 
     this._renderFpsDisplay();
   }
@@ -583,14 +612,28 @@ class FishTankGame {
         saved.ageSec = Math.floor(entity.ageSec);
         saved.level = entity.level;
         saved.xp = entity.xp;
+        if (entity.name) {
+          saved.name = entity.name;
+        } else {
+          delete saved.name;
+        }
       }
     }
   }
 
   _initInspectorUI() {
     this.inspectorCard = document.getElementById('fish-inspector');
+    this.inspectorCounter = document.getElementById('inspector-counter');
+    this.btnPrevFish = document.getElementById('btn-prev-fish');
+    this.btnNextFish = document.getElementById('btn-next-fish');
     this.inspectorEmoji = document.getElementById('inspector-emoji');
     this.inspectorName = document.getElementById('inspector-name');
+    this.inspectorSpeciesSub = document.getElementById('inspector-species-sub');
+    this.btnRenameFish = document.getElementById('btn-rename-fish');
+    this.inspectorRenameRow = document.getElementById('inspector-rename-row');
+    this.inspectorRenameInput = document.getElementById('inspector-rename-input');
+    this.btnSaveFishName = document.getElementById('btn-save-fish-name');
+    this.btnCancelFishName = document.getElementById('btn-cancel-fish-name');
     this.inspectorLevel = document.getElementById('inspector-level');
     this.inspectorStatus = document.getElementById('inspector-status');
     this.inspectorFullnessBar = document.getElementById('inspector-fullness-bar');
@@ -599,10 +642,74 @@ class FishTankGame {
     this.inspectorXpText = document.getElementById('inspector-xp-text');
     this.inspectorAge = document.getElementById('inspector-age');
     this.inspectorDrop = document.getElementById('inspector-drop');
+    this.inspectorSellPurpose = document.getElementById('inspector-sell-purpose');
     this.btnSellFish = document.getElementById('btn-sell-fish');
 
     document.getElementById('btn-close-inspector').addEventListener('click', () => {
-      this.selectFish(null);
+      this.setInspectMode(false);
+    });
+
+    const cycleFish = (dir) => {
+      if (this.fishEntities.length === 0) return;
+      const curIdx = this.fishEntities.findIndex((f) => f.id === this.selectedFishId);
+      const baseIdx = curIdx === -1 ? 0 : curIdx;
+      const nextIdx = (baseIdx + dir + this.fishEntities.length) % this.fishEntities.length;
+      this.selectFish(this.fishEntities[nextIdx]);
+    };
+
+    this.btnPrevFish?.addEventListener('click', () => cycleFish(-1));
+    this.btnNextFish?.addEventListener('click', () => cycleFish(1));
+
+    const closeRenameRow = () => {
+      this.inspectorRenameRow?.classList.add('hidden');
+    };
+
+    const commitRename = () => {
+      if (!this.selectedFishId) return;
+      const entity = this.fishEntities.find((f) => f.id === this.selectedFishId);
+      if (!entity) return;
+      const cleanName = sanitizeFishName(this.inspectorRenameInput?.value || '');
+      entity.name = cleanName;
+      const saved = this.state.fish.find((sf) => sf.id === entity.id);
+      if (saved) {
+        if (cleanName) saved.name = cleanName;
+        else delete saved.name;
+      }
+      closeRenameRow();
+      this._updateInspectorUI();
+      this._syncFishLabelElements();
+      this._persistState({ immediateCloud: true });
+      this.shop.showToast(
+        cleanName ? t('inspector.renameSaved', { name: cleanName }) : t('inspector.renameCleared')
+      );
+    };
+
+    this.btnRenameFish?.addEventListener('click', () => {
+      const entity = this.fishEntities.find((f) => f.id === this.selectedFishId);
+      if (!entity || !this.inspectorRenameRow || !this.inspectorRenameInput) return;
+      const isOpen = !this.inspectorRenameRow.classList.contains('hidden');
+      if (isOpen) {
+        closeRenameRow();
+        return;
+      }
+      this.inspectorRenameInput.placeholder = t('inspector.renamePlaceholder');
+      this.inspectorRenameInput.value = entity.name || '';
+      this.inspectorRenameRow.classList.remove('hidden');
+      this.inspectorRenameInput.focus();
+      this.inspectorRenameInput.select();
+    });
+
+    this.btnSaveFishName?.addEventListener('click', commitRename);
+    this.btnCancelFishName?.addEventListener('click', closeRenameRow);
+    this.inspectorRenameInput?.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitRename();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeRenameRow();
+      }
     });
 
     this.btnSellFish.addEventListener('click', () => {
@@ -621,14 +728,18 @@ class FishTankGame {
     this.container.classList.toggle('inspect-mode', this.inspectMode);
     if (!this.inspectMode) {
       this.selectFish(null);
+    } else if (!this.selectedFishId && this.fishEntities.length > 0) {
+      this.selectFish(this.fishEntities[0]);
     }
   }
 
   selectFish(fishEntity) {
     this.selectedFishId = fishEntity ? fishEntity.id : null;
+    this.inspectorRenameRow?.classList.add('hidden');
     for (const f of this.fishEntities) {
       f.setSelected(f.id === this.selectedFishId);
     }
+    this._syncFishLabelElements();
     if (fishEntity) {
       sound.playSelectFish();
       this.inspectorCard.classList.remove('hidden');
@@ -649,15 +760,31 @@ class FishTankGame {
 
   _updateInspectorUI() {
     if (!this.selectedFishId || !this.inspectorCard) return;
-    const entity = this.fishEntities.find((f) => f.id === this.selectedFishId);
+    const idx = this.fishEntities.findIndex((f) => f.id === this.selectedFishId);
+    const entity = idx !== -1 ? this.fishEntities[idx] : null;
     if (!entity) {
       this.selectFish(null);
       return;
     }
 
+    const totalFish = this.fishEntities.length;
+    if (this.inspectorCounter) {
+      this.inspectorCounter.textContent = `${idx + 1} / ${totalFish}`;
+    }
+    if (this.btnPrevFish) this.btnPrevFish.disabled = totalFish <= 1;
+    if (this.btnNextFish) this.btnNextFish.disabled = totalFish <= 1;
+
     const sp = entity.species;
+    const spName = t(`fish.${sp.id}.name`);
     this.inspectorEmoji.textContent = sp.emoji;
-    this.inspectorName.textContent = t(`fish.${sp.id}.name`);
+    this.inspectorName.textContent = entity.name || spName;
+    if (this.inspectorSpeciesSub) {
+      this.inspectorSpeciesSub.textContent = spName;
+      this.inspectorSpeciesSub.classList.toggle('hidden', !entity.name);
+    }
+    if (this.inspectorRenameInput) {
+      this.inspectorRenameInput.placeholder = t('inspector.renamePlaceholder');
+    }
     this.inspectorLevel.textContent = t('inspector.level', { level: entity.level });
 
     const fullnessPct = Math.round(entity.fullness * 100);
@@ -686,11 +813,20 @@ class FishTankGame {
     const estDrop = Math.round(sp.baseCoin * levelBonus * getReefMultiplier(this.state) * getFoodMultiplier(this.state));
     this.inspectorDrop.textContent = `$${estDrop}`;
 
+    if (this.inspectorSellPurpose) {
+      this.inspectorSellPurpose.textContent = t('inspector.sellPurpose', {
+        count: totalFish,
+        max: MAX_FISH,
+      });
+    }
+
     const canSell = this.state.fish.length > 1;
-    const sellPrice = getFishSellPrice({ species: entity.speciesId, ageSec: entity.ageSec });
+    const fishSnap = { species: entity.speciesId, level: entity.level, ageSec: entity.ageSec };
+    const sellPrice = getFishSellPrice(fishSnap);
+    const sellPct = getFishSellPercent(fishSnap);
     this.btnSellFish.disabled = !canSell;
     this.btnSellFish.textContent = canSell
-      ? t('inspector.sellBtn', { price: sellPrice })
+      ? t('inspector.sellBtn', { price: sellPrice, pct: sellPct })
       : t('inspector.keepOne');
   }
 
@@ -706,14 +842,20 @@ class FishTankGame {
     if (idx === -1 || stateIdx === -1) return;
 
     const entity = this.fishEntities[idx];
-    const sellPrice = getFishSellPrice({ species: entity.speciesId, ageSec: entity.ageSec });
+    const sellPrice = getFishSellPrice({ species: entity.speciesId, level: entity.level, ageSec: entity.ageSec });
     const worldPos = entity.position.clone();
-    const spName = t(`fish.${entity.speciesId}.name`);
+    const spName = entity.name || t(`fish.${entity.speciesId}.name`);
 
     this.selectFish(null);
     entity.dispose();
     this.fishEntities.splice(idx, 1);
     this.state.fish.splice(stateIdx, 1);
+    if (this.inspectMode && this.fishEntities.length > 0) {
+      const nextFish = this.fishEntities[Math.min(idx, this.fishEntities.length - 1)];
+      this.selectFish(nextFish);
+    } else {
+      this._syncFishLabelElements();
+    }
 
     this.state.money += sellPrice;
     this.state.totalEarned += sellPrice;
@@ -1065,12 +1207,13 @@ class FishTankGame {
 
   _applyLightMode(modeKey) {
     const cfg = LIGHT_MODES[modeKey] || LIGHT_MODES.daylight;
+    const lightScale = this.prefs.graphicsQuality === 'low' ? 1.0 : 0.86;
     this.scene.background.setHex(cfg.bg);
     this.scene.fog.color.setHex(cfg.bg);
     this.ambientLight.color.setHex(cfg.ambient);
-    this.ambientLight.intensity = cfg.ambientInt;
+    this.ambientLight.intensity = cfg.ambientInt * lightScale;
     this.keyLight.color.setHex(cfg.keyColor);
-    this.keyLight.intensity = cfg.keyInt;
+    this.keyLight.intensity = cfg.keyInt * lightScale;
     if (this.hemiLight) {
       this.hemiLight.color.setHex(cfg.hemiSky);
       this.hemiLight.groundColor.setHex(cfg.hemiGround);
@@ -1198,9 +1341,38 @@ class FishTankGame {
     // Limit active food clutter to 40 pellets
     if (this.items.pellets.length >= 40) return;
 
-    const foodTier = this.state.upgrades.foodQuality;
-    for (let i = 0; i < count; i++) {
-      const offset = count === 1
+    let foodTier = this.state.upgrades.foodQuality;
+    let dropCount = count;
+
+    if (!silent) {
+      const costPerPellet = getFoodCostPerPellet(this.state);
+      if (this.state.money < costPerPellet) {
+        if (this.items.coins.length === 0 && this.items.pellets.length === 0) {
+          foodTier = 1;
+          dropCount = 1;
+          this.items.spawnFoodPellet(pos.clone(), 1);
+          this.tank.spawnBubble(pos.x, pos.y + 0.1, pos.z, 0.55, 1.3);
+          sound.playDropFood();
+          this._spawnFloatingText(pos, t('floating.rescueFood'), 'info');
+          this._checkAchievements({ fed: true });
+          return;
+        }
+        sound.playError();
+        this.shop.showToast(t('toast.needMoneyFood', { cost: costPerPellet }), true);
+        return;
+      }
+
+      dropCount = Math.min(count, Math.floor(this.state.money / costPerPellet));
+      const totalCost = dropCount * costPerPellet;
+      this.state.money -= totalCost;
+      this._localDirty = true;
+      this.cloudSync.markDirty({ immediate: false });
+      this.shop.updateHud(this.state);
+      this._spawnFloatingText(pos, `-$${totalCost}`, 'cost');
+    }
+
+    for (let i = 0; i < dropCount; i++) {
+      const offset = dropCount === 1
         ? new THREE.Vector3()
         : new THREE.Vector3(
             (Math.random() - 0.5) * 0.85,
@@ -1287,6 +1459,7 @@ class FishTankGame {
     }
     const entity = new FishEntity(this.scene, fishData);
     this.fishEntities.push(entity);
+    this._syncFishLabelElements();
 
     this.items.spawnBurst(entity.position.clone(), sp.bodyColor, 12);
     sound.playPurchase();
@@ -1342,6 +1515,60 @@ class FishTankGame {
     this.shop.render(this.state);
     this.shop.showToast(t('toast.unlockedUp', { label: t(`up.${up.id}.t${currentTier}`) }));
     this._persistState({ immediateCloud: true });
+  }
+
+  _syncFishLabelElements() {
+    if (!this.fishLabelsLayer) return;
+    const show = Boolean(this.prefs.showFishNames);
+    const activeIds = new Set();
+
+    if (show) {
+      for (const fish of this.fishEntities) {
+        if (!fish.name) continue;
+        activeIds.add(fish.id);
+        let el = this._fishLabelEls.get(fish.id);
+        if (!el) {
+          el = document.createElement('div');
+          el.className = 'fish-name-tag';
+          this.fishLabelsLayer.appendChild(el);
+          this._fishLabelEls.set(fish.id, el);
+        }
+        el.textContent = fish.name;
+        el.classList.toggle('selected', fish.id === this.selectedFishId);
+      }
+    }
+
+    for (const [id, el] of this._fishLabelEls.entries()) {
+      if (!activeIds.has(id)) {
+        el.remove();
+        this._fishLabelEls.delete(id);
+      }
+    }
+  }
+
+  _updateFishLabelPositions() {
+    if (!this.prefs.showFishNames || this._fishLabelEls.size === 0) return;
+    if (this.prefs.graphicsQuality === 'low') {
+      this._labelFrameCounter = (this._labelFrameCounter + 1) % 2;
+      if (this._labelFrameCounter !== 0) return;
+    }
+
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    for (const fish of this.fishEntities) {
+      const el = this._fishLabelEls.get(fish.id);
+      if (!el) continue;
+      this._tmpLabelPos.copy(fish.position);
+      this._tmpLabelPos.y += 0.68 * fish.group.scale.y;
+      this._tmpLabelPos.project(this.camera);
+      if (this._tmpLabelPos.z > 1) {
+        el.style.transform = 'translate3d(-9999px, -9999px, 0)';
+        continue;
+      }
+      const x = (this._tmpLabelPos.x * 0.5 + 0.5) * w;
+      const y = (-this._tmpLabelPos.y * 0.5 + 0.5) * h;
+      el.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(-50%, -100%)`;
+    }
   }
 
   _animate() {
@@ -1482,6 +1709,7 @@ class FishTankGame {
 
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
+    this._updateFishLabelPositions();
   }
 }
 

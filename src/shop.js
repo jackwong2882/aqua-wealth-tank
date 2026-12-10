@@ -1,4 +1,4 @@
-import { EQUIPMENT_CATALOG, FISH_SPECIES, FOOD_UPGRADES, MAX_FISH } from './state.js';
+import { EQUIPMENT_CATALOG, FISH_SPECIES, FOOD_UPGRADES, MAX_FISH, getFoodCostPerPellet } from './state.js';
 import { t } from './i18n.js';
 
 export { MAX_FISH };
@@ -13,8 +13,12 @@ export class ShopUI {
     this.onBuyFoodUpgrade = onBuyFoodUpgrade;
 
     this.activeTab = 'fish';
+    this.collapsed = false;
     this.shopItemsEl = document.getElementById('shop-items');
     this.shopPanelEl = document.getElementById('shop-panel');
+    this.toggleBtn = document.getElementById('btn-toggle-shop');
+    this.prevBtn = document.getElementById('btn-shop-prev');
+    this.nextBtn = document.getElementById('btn-shop-next');
     this.moneyEl = document.getElementById('money-display');
     this.fishCountEl = document.getElementById('fish-count-display');
     this.foodTierEl = document.getElementById('food-tier-display');
@@ -22,25 +26,72 @@ export class ShopUI {
     this.toastContainer = document.getElementById('toast-container');
 
     this._bindEvents();
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      this.setCollapsed(true);
+    }
+  }
+
+  _syncTabHighlight() {
+    document.querySelectorAll('.tab-btn').forEach((b) => {
+      const isActive = !this.collapsed && b.dataset.tab === this.activeTab;
+      b.classList.toggle('active', isActive);
+      b.setAttribute('aria-selected', String(isActive));
+    });
+  }
+
+  setCollapsed(collapsed) {
+    this.collapsed = Boolean(collapsed);
+    this.shopPanelEl.classList.toggle('collapsed', this.collapsed);
+    if (this.toggleBtn) {
+      this.toggleBtn.textContent = this.collapsed ? '▲' : '▼';
+    }
+    this._syncTabHighlight();
+    if (!this.collapsed) {
+      requestAnimationFrame(() => this._updateScrollNav());
+    }
+  }
+
+  _updateScrollNav() {
+    if (!this.shopItemsEl || !this.prevBtn || !this.nextBtn) return;
+    const maxScroll = Math.max(0, this.shopItemsEl.scrollWidth - this.shopItemsEl.clientWidth);
+    const cur = this.shopItemsEl.scrollLeft;
+    this.prevBtn.disabled = cur <= 2;
+    this.nextBtn.disabled = cur >= maxScroll - 2;
   }
 
   _bindEvents() {
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.activeTab = btn.dataset.tab;
-        document.querySelectorAll('.tab-btn').forEach((b) => {
-          const isActive = b === btn;
-          b.classList.toggle('active', isActive);
-          b.setAttribute('aria-selected', String(isActive));
-        });
+        if (this.collapsed) {
+          this.setCollapsed(false);
+        } else {
+          this._syncTabHighlight();
+        }
         if (this.lastState) this.render(this.lastState);
+        if (this.shopItemsEl) this.shopItemsEl.scrollLeft = 0;
+        requestAnimationFrame(() => this._updateScrollNav());
       });
     });
 
-    const toggleBtn = document.getElementById('btn-toggle-shop');
-    toggleBtn.addEventListener('click', () => {
-      const collapsed = this.shopPanelEl.classList.toggle('collapsed');
-      toggleBtn.textContent = collapsed ? '▲' : '▼';
+    this.toggleBtn?.addEventListener('click', () => {
+      this.setCollapsed(!this.collapsed);
+    });
+
+    this.prevBtn?.addEventListener('click', () => {
+      this.shopItemsEl?.scrollBy({ left: -240, behavior: 'smooth' });
+    });
+
+    this.nextBtn?.addEventListener('click', () => {
+      this.shopItemsEl?.scrollBy({ left: 240, behavior: 'smooth' });
+    });
+
+    this.shopItemsEl?.addEventListener('scroll', () => {
+      this._updateScrollNav();
+    });
+
+    window.addEventListener('resize', () => {
+      this._updateScrollNav();
     });
   }
 
@@ -59,7 +110,8 @@ export class ShopUI {
     this.moneyEl.textContent = `$${Math.floor(state.money).toLocaleString()}`;
     this.fishCountEl.textContent = `${state.fish.length}/${MAX_FISH}`;
     const foodIdx = Math.max(0, Math.min(3, (state.upgrades.foodQuality || 1) - 1));
-    this.foodTierEl.textContent = t(`up.foodQuality.t${foodIdx}`);
+    const pelletCost = getFoodCostPerPellet(state);
+    this.foodTierEl.textContent = `${t(`up.foodQuality.t${foodIdx}`)} ($${pelletCost})`;
     this.earnedEl.textContent = `$${Math.floor(state.totalEarned).toLocaleString()}`;
 
     // Refresh button disabled states without rebuilding DOM when possible
@@ -147,6 +199,7 @@ export class ShopUI {
         this.shopItemsEl.appendChild(card);
       });
     }
+    requestAnimationFrame(() => this._updateScrollNav());
   }
 
   _createCard({ emoji, name, badge, badgeOwned, desc, btnText, cost, disabled, maxed, fishCap = false, onClick }) {

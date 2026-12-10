@@ -6,10 +6,10 @@
 ---
 
 ## 1. 最新狀態總覽
-- **最後更新日期**：2026-12-10
-- **目前主線功能**：v1.2.8 — 壓縮 Tripo AI 橘貓 `.glb`（`-85.0%`：`3,541.7 KB -> 530.0 KB`）並正式併入主遊戲房間（`src/cat.js`、`src/room.js`、`src/main.js`）
-- **目前階段**：已完成壓縮、正式整合、打包及實機無錯誤截圖驗收（待使用者測試確認後推送至 `main`；`firestore.rules` 已擴充至 8 個魚種，記得於 Firebase Console 貼上發布新版規則）
-- **最新完成重點**：已透過 `scripts/compress-cat-glb.ps1` 將 `orange_cat.glb` 壓縮至 `530.0 KB`（零外部依賴），並於 `src/cat.js`（`RoomOrangeCat`）實作 19 條解剖骨骼 `THREE.SkinnedMesh`＋4 次拉普拉斯平滑＋GPU 面部微動作（自然眨眼／擺耳／動鬚）＋6 種互動行為（漫步、追蹤魚群睇魚、輕拍玻璃、伸懶腰、三層橡木架跳上跳落與缸頂輕點水面激起漣漪及氣泡），配合 `RoomEnvironment` IBL 光照及「流暢省電 Low」模式自動節流降級
+- **最後更新日期**：2026-12-11
+- **目前主線功能**：v1.3.0 — 介面大重整（手機雙行精簡 HUD＋高畫質抗過曝調光＋投糧收費經濟平衡＋魚隻自訂改名懸浮標籤＋賣魚價值重構＋圖鑑 8 魚種修復）
+- **目前階段**：已完成實作、重新打包、桌面（`1440×900`）與手機（`390×844`）實機驗收並推送至 `origin/main`（`firestore.rules` 已擴充允許魚隻選填 `name` 欄位，記得於 Firebase Console 貼上發布新版規則）
+- **最新完成重點**：修正 `src/state.js` 圖鑑上限誤截 `6` 隻導致部分魚種未解鎖的 Bug、為高畫質模式加入 `environmentIntensity = 0.22` 與 `toneMappingExposure = 0.96` 防止過曝、實作投糧按粒收費與零元救濟機制、將賣魚收益調升至 `30%–110%` 並加入「騰出名額／滿級獲利」說明、以及於 `查看魚隻` 加入自動選魚、左右切換與 3D 懸浮自訂魚名標籤
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
   - **登入與資料庫**：Firebase Authentication（Google Sign-In，`prompt: 'select_account'` 彈窗揀帳號）+ Cloud Firestore（Hong Kong / `asia-east2`）
@@ -26,7 +26,7 @@
 - [x] **Step C — 啟用 Authentication → Google 登入**：已啟用 Google Sign-in
 - [x] **Step D — 確認授權網域拼寫（Authorized domains）**：`localhost` 及 **`jackwong2882.github.io`** 均已加入
 - [x] **Step E — 建立 Cloud Firestore 資料庫**：已於香港區域建立資料庫
-- [ ] **Step F — 發布新版 Firestore 安全規則（已更新至 8 魚種）**：之前 6 魚種規則曾發布，v1.2.7 已於 `firestore.rules` 加入 `'betta'`、`'puffer'` 並將 `discoveredSpecies.size()` 上限由 6 升至 8，請登入 Firebase Console → Firestore → Rules 貼上並發布新版 `firestore.rules`
+- [ ] **Step F — 發布新版 Firestore 安全規則（8 魚種＋自訂魚名）**：v1.3.0 已於 `firestore.rules` 擴充 `isValidFishItem` 允許選填 `name` 欄位（`<= 20` 字元）並保持 8 個魚種與 `discoveredSpecies <= 8`，請登入 Firebase Console → Firestore → Rules 貼上並發布新版 `firestore.rules`（發布前前端 `cloudSave.js` 亦已內建 `permission-denied` 自動相容降級，不會影響存檔）
 - [ ] **Step G（建議）— API Key 網域白名單**：於 Google Cloud Credentials 為前端 Web API Key 加入 HTTP Referrer 限制（`localhost` 與 `https://jackwong2882.github.io/*`）
 
 ---
@@ -66,9 +66,15 @@
   - 於 `src/fish.js` 實作鬥魚真 3D 雙層流體波浪半月尾／背／臀／腹飄帶（預配置 `Float32Array`、零每幀分配）與雞泡魚深墨綠斑紋＋搞笑門牙嘴臉＋雙色超長尖刺及模式 B 狀態機（脹 5 秒＋冷卻 20 秒，純娛樂防刷錢）
   - 於 `src/audio.js` 與 `src/main.js` 加入雞泡魚發脹／縮氣音效、氣泡特效及非查看模式下點擊觸發發脹互動
 - [x] **第 14 步（v1.2.8 橘貓 GLB 壓縮與正式併入主遊戲房間）**：
-  - 建立 `scripts/compress-cat-glb.ps1`（`.NET System.Drawing` `HighQualityBicubic`），將 `orange_cat_sym_raw.glb` 重打包為 `assets/models/orange_cat.glb`（`3,541.7 KB -> 530.0 KB`，縮減 **85.0%**，Color `1024×1024` JPEG Q82、ORM `512×512` JPEG Q76、NormalGL `512×512` JPEG Q86，4-byte 對齊 GLB 2.0 結構），並刪除冗餘原檔
-  - 新增 `src/cat.js`（`RoomOrangeCat`）：19 條解剖骨骼 `THREE.SkinnedMesh`＋4 次拉普拉斯權重平滑＋GPU `onBeforeCompile` 面部微動作（自然眨眼／雙連眨、擺耳、動鬚），支援 `walk`、`watch`（追蹤 `fishEntities` 游動）、`tap_glass`、`stretch`、`dip_paw`（觸發水面漣漪及氣泡）與 `jump_off`/`jump_on`，並支援 `file://` 優雅跳過與「流暢省電 Low」模式節流降級
-  - 更新 `src/room.js` 新增魚缸右側三層橡木貓爬架（首層休憇平台 `y = -2.35` 完全高於底部商店欄，頂層 `y = 3.92` 供輕點水面）及 4 組共用池化水面漣漪；更新 `src/main.js` 接駁 `RoomEnvironment` IBL（High 模式開啟／Low 模式自動關閉）及 `index.html`（`?v=1.2.8`），同步更新 `demo-orange-cat.src.js` 指向 `orange_cat.glb` 並重新打包 `bundle.js` 與 `demo-orange-cat-bundle.js`
+  - 建立 `scripts/compress-cat-glb.ps1`（`.NET System.Drawing` `HighQualityBicubic`），將 `orange_cat_sym_raw.glb` 重打包為 `assets/models/orange_cat.glb`（`3,541.7 KB -> 530.0 KB`，縮減 **85.0%**）並刪除冗餘原檔
+  - 新增 `src/cat.js`（`RoomOrangeCat`：19 骨解剖骨架＋4 次拉普拉斯平滑＋GPU 微動作＋6 種自然互動）並更新 `src/room.js`（三層橡木貓爬架＋池化水面漣漪）及 `src/main.js`（`RoomEnvironment` IBL）
+- [x] **第 15 步（v1.3.0 12 項體驗優化、手機介面重構與經濟／圖鑑修復）**：
+  - **高畫質抗過曝**：為 `RoomEnvironment` IBL 設定 `environmentIntensity = 0.22`，調整高畫質 `toneMappingExposure = 0.96` 與環境／主光倍率 `0.86`（同步提升橘貓 `envMapIntensity = 1.25`），解決高畫質過亮問題
+  - **頂部與手機介面重構**：頂部移除音效與重設按鈕；圖鑑按鈕加入文字標籤（`📖 圖鑑`）；手機版（`<= 768px`）重整為雙行精簡 HUD（首行僅保留餘額、魚數、設定與帳號；次行置中顯示 3 粒快捷鍵，隱藏魚糧／總收益與操作提示）且預設收合商店
+  - **重設魚缸移入設定**：將重設按鈕移至設定彈窗底部「進度管理」並加入兩步式內嵌確認防誤觸
+  - **商店互動修正**：收合商店時清除分頁高亮，點擊任何分頁自動展開商店；加入左右箭嘴按鈕（`‹` / `›`）及自動禁用狀態方便瀏覽
+  - **投糧收費與賣魚重構**：投糧改為按粒扣錢（`$1 / $2 / $4 / $7`，顯示 `-$N` 飄字；餘額不足且無金幣魚糧時提供 1 粒免費救濟魚片防卡死）；賣魚價格調整為 `30%–110%`（隨等級＋飼養時間提升）並於資訊卡顯示百分比及「騰出名額／滿級獲利」用途說明
+  - **查看魚隻升級＋自訂魚名＋圖鑑 Bug 修復**：點選 `🔍 查看魚隻` 即時打開資訊卡並預設選中首條魚，新增 `◀ / ▶` 上一條／下一條切換；支援自訂改名（最多 16 字）及於 3D 魚身上方懸浮顯示高對比魚名標籤（可於設定開關）；修復 `src/state.js` `sanitizeState` 誤 `.slice(0, 6)` 截斷第 7、8 隻魚圖鑑之 Bug
 
 ---
 
@@ -88,9 +94,8 @@
 - **資產自託管與防錯降級**：所有 `.glb` 與貼圖必須下載後放入儲存庫內自託管（`assets/models/`），**嚴禁程式碼動態外連未知第三方網址**，避免防盜鏈、死鏈或供應鏈風險；同時須保留 `file://` 本機雙擊開檔受 CORS 限制時的優雅降級處理（確保離線不死機）。
 
 ### 4.4 下次接力第一步
-1. 確認本機測試 `http://localhost:8765/` 滿意後，將 `v1.2.8` 變更 Commit 並推送至 `origin/main` 更新 GitHub Pages。
+1. 別忘記執行 **第 2 節 Step F**：登入 Firebase Console → Firestore → Rules 發布已更新至 8 個魚種及選填魚名之 `firestore.rules`。
 2. 若需用現有餘額（US\$1.50）生成更多魚類或擺設，可於本機 `.env.local` 設定 `TRIPO_API_KEY` 後使用 `scripts/tripo-gen.mjs`。
-3. 別忘記執行 **第 2 節 Step F**：登入 Firebase Console → Firestore → Rules 發布已更新至 8 個魚種之 `firestore.rules`。
 
 ---
 

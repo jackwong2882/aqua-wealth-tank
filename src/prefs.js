@@ -12,6 +12,7 @@ export function createDefaultPrefs() {
     graphicsQuality: 'high',
     showFloatingText: true,
     showHints: true,
+    showFishNames: true,
   };
 }
 
@@ -35,6 +36,8 @@ export function sanitizePrefs(raw) {
     typeof raw.showFloatingText === 'boolean' ? raw.showFloatingText : defaults.showFloatingText;
   const showHints =
     typeof raw.showHints === 'boolean' ? raw.showHints : defaults.showHints;
+  const showFishNames =
+    typeof raw.showFishNames === 'boolean' ? raw.showFishNames : defaults.showFishNames;
 
   return {
     lang,
@@ -44,6 +47,7 @@ export function sanitizePrefs(raw) {
     graphicsQuality,
     showFloatingText,
     showHints,
+    showFishNames,
   };
 }
 

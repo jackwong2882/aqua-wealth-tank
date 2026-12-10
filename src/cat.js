@@ -447,7 +447,7 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
     geom.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
 
     const mat = Array.isArray(srcMesh.material) ? srcMesh.material[0].clone() : srcMesh.material.clone();
-    if ('envMapIntensity' in mat) mat.envMapIntensity = 0.72;
+    if ('envMapIntensity' in mat) mat.envMapIntensity = 1.25;
 
     const bones = [];
     for (let b = 0; b < BONE_COUNT; b++) bones.push(new THREE.Bone());
@@ -520,7 +520,7 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
     if (!this.skinnedMesh) return;
     const mat = this.skinnedMesh.material;
     if (mat && 'envMapIntensity' in mat) {
-      mat.envMapIntensity = modeKey === 'night' ? 0.45 : 0.72;
+      mat.envMapIntensity = modeKey === 'night' ? 0.75 : 1.25;
     }
   }
 

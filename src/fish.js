@@ -914,6 +914,7 @@ export class FishEntity {
   constructor(scene, data) {
     this.scene = scene;
     this.id = data.id;
+    this.name = typeof data.name === 'string' ? data.name : '';
     this.speciesId = data.species;
     this.species = FISH_SPECIES[data.species] || FISH_SPECIES.guppy;
     this.level = data.level || 1;

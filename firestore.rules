@@ -44,12 +44,13 @@ service cloud.firestore {
 
     function isValidFishItem(fish) {
       return fish is map
-        && fish.keys().hasOnly(['id', 'species', 'level', 'xp', 'ageSec'])
+        && fish.keys().hasOnly(['id', 'species', 'level', 'xp', 'ageSec', 'name'])
         && fish.id is string && fish.id.size() >= 1 && fish.id.size() <= 32
         && fish.species in ['guppy', 'tetra', 'betta', 'clownfish', 'puffer', 'angelfish', 'discus', 'arowana']
         && isValidIntRange(fish.level, 1, 5)
         && isValidIntRange(fish.xp, 0, 100)
-        && (!('ageSec' in fish) || isValidIntRange(fish.ageSec, 0, 100000000));
+        && (!('ageSec' in fish) || isValidIntRange(fish.ageSec, 0, 100000000))
+        && (!('name' in fish) || (fish.name is string && fish.name.size() <= 20));
     }
 
     function isValidSavePayload(data) {

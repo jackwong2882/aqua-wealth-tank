@@ -286,7 +286,9 @@ const VALID_SPECIES_IDS = new Set(Object.keys(FISH_SPECIES));
 const VALID_ACHIEVEMENT_IDS = new Set(ACHIEVEMENTS.map((a) => a.id));
 const MAX_FISH_COUNT = MAX_FISH;
 const MAX_MONEY = 1000000000;
-const FULL_SELL_AGE_SEC = 1800; // 30 minutes reaches max 20% resale cap
+const FULL_SELL_AGE_SEC = 1200; // 20 minutes reaches max +20% age bonus
+const FOOD_COSTS_BY_TIER = [1, 1, 2, 4, 7];
+const MAX_FISH_NAME_LEN = 16;
 
 function getStorageKey(uid = null) {
   return uid ? `${USER_SAVE_PREFIX}${uid}` : GUEST_SAVE_KEY;
@@ -298,17 +300,30 @@ function clampInt(val, min, max, fallback) {
   return Math.max(min, Math.min(max, Math.floor(num)));
 }
 
+export function sanitizeFishName(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_FISH_NAME_LEN);
+}
+
+function getFishSellRatio(fishData) {
+  const level = clampInt(fishData?.level, 1, 5, 1);
+  const ageSec = Math.max(0, Number(fishData?.ageSec) || 0);
+  const ageRatio = Math.min(1, ageSec / FULL_SELL_AGE_SEC);
+  const ratio = 0.30 + (level - 1) * 0.15 + ageRatio * 0.20;
+  return Math.max(0.30, Math.min(1.10, ratio));
+}
+
 /**
- * Computes fish resale price (10% base -> up to strict 20% cap of purchase cost).
+ * Computes fish resale price (30% at Lv.1 -> up to 110% at Lv.5 & 20m tank time).
  */
 export function getFishSellPrice(fishData) {
   const sp = FISH_SPECIES[fishData?.species] || FISH_SPECIES.guppy;
-  const minPrice = Math.max(1, Math.round(sp.cost * 0.1));
-  const maxPrice = Math.max(minPrice, Math.floor(sp.cost * 0.2));
-  const ageSec = Math.max(0, Number(fishData?.ageSec) || 0);
-  const ageRatio = Math.min(1, ageSec / FULL_SELL_AGE_SEC);
-  const computed = Math.round(minPrice + (maxPrice - minPrice) * ageRatio);
-  return Math.max(1, Math.min(maxPrice, computed));
+  const ratio = getFishSellRatio(fishData);
+  return Math.max(1, Math.round(sp.cost * ratio));
+}
+
+export function getFishSellPercent(fishData) {
+  return Math.round(getFishSellRatio(fishData) * 100);
 }
 
 export function createInitialState() {
@@ -365,13 +380,18 @@ export function sanitizeState(raw) {
       typeof f.id === 'string' && f.id.trim().length > 0
         ? f.id.trim().slice(0, 32)
         : `f${i + 1}`;
-    fish.push({
+    const cleanName = sanitizeFishName(f.name);
+    const fishObj = {
       id,
       species,
       level: clampInt(f.level, 1, 5, 1),
       xp: clampInt(f.xp, 0, 100, 0),
       ageSec: clampInt(f.ageSec, 0, 100000000, 0),
-    });
+    };
+    if (cleanName) {
+      fishObj.name = cleanName;
+    }
+    fish.push(fishObj);
   }
   const safeFish = fish.length > 0 ? fish : base.fish;
 
@@ -402,7 +422,7 @@ export function sanitizeState(raw) {
   for (const f of safeFish) {
     discoveredSet.add(f.species);
   }
-  const discoveredSpecies = Array.from(discoveredSet).slice(0, 6);
+  const discoveredSpecies = Array.from(discoveredSet).slice(0, VALID_SPECIES_IDS.size);
 
   const achievementSet = new Set();
   if (Array.isArray(raw.achievements)) {
@@ -533,4 +553,8 @@ export function getDigestionSpeed(state) {
 export function getPelletsPerClick(state) {
   const counts = [1, 1, 2, 3, 5];
   return counts[state.upgrades.multiDrop] || 1;
+}
+
+export function getFoodCostPerPellet(state) {
+  return FOOD_COSTS_BY_TIER[state?.upgrades?.foodQuality] || 1;
 }

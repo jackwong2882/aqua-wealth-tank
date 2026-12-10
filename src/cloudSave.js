@@ -59,7 +59,20 @@ export async function saveCloudState(uid, state) {
   };
 
   const ref = doc(db, USERS_COLLECTION, uid);
-  await setDoc(ref, payload);
+  try {
+    await setDoc(ref, payload);
+  } catch (err) {
+    // Graceful fallback if Firestore rules in Console haven't been updated to allow fish `name` yet
+    if (err?.code === 'permission-denied' && Array.isArray(payload.fish)) {
+      const legacyPayload = {
+        ...payload,
+        fish: payload.fish.map(({ name: _unused, ...rest }) => rest),
+      };
+      await setDoc(ref, legacyPayload);
+    } else {
+      throw err;
+    }
+  }
   return true;
 }
 

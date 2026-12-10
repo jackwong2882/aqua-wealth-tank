@@ -20,7 +20,9 @@ An interactive 3D Three.js aquarium game where you feed sculpted 3D fish, collec
 - **Right-Drag**: Orbit 3D camera
 - **Scroll wheel**: Zoom in / out
 
-## Features (v1.2.8)
+## Features (v1.3.0)
+- **Fish Inspector, Custom Names & Meaningful Resale**: Toggling `🔍 Fish Info` immediately opens the inspector with `◀ / ▶` fish cycling, custom fish renaming (up to 16 chars) with crisp floating name tags over each fish, and age/level-scaled resale (`30%` up to `110%` at `Lv.5` + 20m).
+- **Balanced Feeding Economy & Responsive Mobile UI**: Dropping food costs `$1/$2/$4/$7` per pellet by food grade (with a free rescue flake if broke with no coins), plus a streamlined 2-row mobile HUD, shop left/right scroll arrows, and Reset moved safely into Settings with two-step confirmation.
 - **Interactive 3D Room Orange Tabby Cat (`src/cat.js`, `assets/models/orange_cat.glb`, 530 KB)**: High-detail Tripo AI orange tabby cat on a 3-step oak lounge & climbing perch beside the tank, featuring a 19-bone anatomical `SkinnedMesh` rig with 4-pass Laplacian weight smoothing, GPU facial micro-animations (blinking, ear wiggling, whisker fluttering), and 6 autonomous behaviors (walking, watching live fish, tapping glass, stretching, jumping between shelves, and lightly dipping a paw to create water ripples & bubbles). Automatically throttles in Low graphics mode and degrades gracefully on `file://`.
 - **8 Sculpted 3D Fish Species (`Lv.1`–`Lv.5`, max 48 fish)**: `Golden Guppy` (`$3` base), `Neon Tetra` (`$5`), `Siamese Betta` (`$7`, 3D undulating silk-veil fins), `Reef Clownfish` (`$9`), `Green Spotted Puffer` (`$12`, poke to puff nearly 3x with long spines for 5s + 20s cooldown & funny expression), `Royal Angelfish` (`$16`), `Sapphire Discus` (`$27`), and `Golden Arowana` (`$50`) — featuring Option A+B hybrid sculpted silhouettes, procedural scale & gill textures, translucent radial-ray fins, soft rim-light glow, partial schooling, and calm bottom resting.
 - **Fishpedia & Achievements (`📖`)**: Pokémon-style black silhouettes before discovery, species stories, likes, wild habitat descriptions, a 2D world habitat map, and 10 one-time coin reward achievements.
@@ -52,7 +54,9 @@ An interactive 3D Three.js aquarium game where you feed sculpted 3D fish, collec
 * **滑鼠右鍵按住拖曳**：360° 旋轉 3D 魚缸視角
 * **滑鼠滾輪**：放大 / 縮小視角
 
-### 遊戲特色與玩法（v1.2.8）
+### 遊戲特色與玩法（v1.3.0）
+- **魚隻資訊卡升級、自訂魚名與高階賣魚獲利**：點擊 `🔍 查看魚隻` 即時開啟資訊卡並支援 `◀ / ▶` 切換魚隻、自訂魚名（最多 16 字）及 3D 魚身上方懸浮顯示高對比魚名標籤；賣魚可騰出魚缸名額或於培育至 `Lv.5` 熟成後以最高 `110%` 買入價賣出獲利。
+- **投糧收費平衡與手機雙行精簡介面**：投糧按粒收費（`$1/$2/$4/$7`，附零元救濟機制），頂部簡化並優化手機雙行佈局及預設收合商店，商店加入左右箭嘴捲動，重設進度安全移入設定彈窗並設兩步確認。
 0. **房間 3D 互動橘貓夥伴（`src/cat.js`、`assets/models/orange_cat.glb`，僅 530 KB）**：魚缸右側設有專屬三層橡木貓爬架，高模橘貓具備 19 條解剖骨骼、GPU 自然眨眼／擺耳／動鬚微動作，會自動漫步、追蹤魚群睇魚、輕拍玻璃逗魚、伸懶腰、跳上跳落，以及喺缸頂輕點水面激起漣漪同氣泡（已為「流暢省電 Low」模式自動節流降級及支援 `file://` 優雅跳過）。
 1. **全新 A+B 混合 3D 雕塑魚群（共 8 個品種・魚缸上限 48 條）**：
    * 8 種魚類：黃金孔雀魚（`$3`）、霓虹燈魚（`$5`）、**暹羅鬥魚（`$7`，真 3D 雙層流體絲綢半月長尾）**、珊瑚小丑魚（`$9`）、**雞泡魚／綠斑河豚（`$12`，平時細細呆萌露門牙，點擊「啵」一聲脹大近 3 倍出長刺 5 秒＋20 秒冷卻）**、皇家神仙魚（`$16`）、藍寶石七彩神仙（`$27`）、黃金龍魚（`$50`）。
