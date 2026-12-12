@@ -1518,7 +1518,7 @@ export class FishEntity {
     this.restTimer = 0;
 
     // Schedule money poop after digestion!
-    const delay = (2.8 + Math.random() * 1.6) / digestionSpeed;
+    const delay = (4.0 + Math.random() * 2.0) / digestionSpeed;
     this.digestionTimers.push({
       remaining: delay,
       foodBonus: pellet.valueMultiplier,
@@ -1526,7 +1526,7 @@ export class FishEntity {
 
     // XP & level growth
     this.xp += 1;
-    const nextThreshold = this.level * 4;
+    const nextThreshold = this.level * 6;
     if (this.xp >= nextThreshold && this.level < 5) {
       this.xp = 0;
       this.level += 1;
@@ -1539,7 +1539,7 @@ export class FishEntity {
     this.ageSec += dt;
 
     // Hunger slowly drains
-    const drainRate = 0.022;
+    const drainRate = 0.017;
     this.fullness = Math.max(0.05, this.fullness - drainRate * dt);
 
     // Check pending money drops

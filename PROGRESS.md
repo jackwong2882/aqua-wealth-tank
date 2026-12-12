@@ -6,9 +6,9 @@
 ---
 
 ## 1. 最新狀態總覽
-- **最後更新日期**：2026-12-12
-- **目前主線功能**：v1.4.1 — 橘貓自然動作重構（零瞬移逐層跳躍＋抬頭預備姿勢＋無穿模懸臂貓爬架＋5 款擬真貓咪音效）
-- **目前階段**：已完成實作、Node 零瞬移／無穿模物理測試與實機瀏覽器驗收，並已推送至 `origin/main`（`firestore.rules` 已擴充允許魚隻選填 `name` 欄位，記得於 Firebase Console 貼上發布新版規則）
+- **最後更新日期**：2026-12-13
+- **目前主線功能**：v1.5.0 — 專業 Tycoon 經濟大重整（指數買魚定價 `1.16^owned`＋回本曲線 6.7–22.7 分鐘＋防刷錢賣魚與溫和乘數）
+- **目前階段**：已完成製作、Node 經濟回本模擬與實機瀏覽器驗收，並已推送至 `origin/main`（`firestore.rules` 已擴充允許魚隻選填 `name` 欄位，記得於 Firebase Console 貼上發布新版規則）
 - **最新完成重點**：使用 Tripo AI 生成並壓縮 `assets/models/aquascape_driftwood.glb`（`3,368.4 KB -> 605.0 KB`，縮減 `82.0%`，自動裁除方盒底座），並建立 [src/aquascape.js](file:///C:/Users/jackw/.gemini/antigravity/scratch/aqua-wealth-tank/src/aquascape.js) 實作單 Draw Call `InstancedMesh` 苦草／亞馬遜皇冠草／小榕／前景莫絲草皮與 GPU Vertex Shader 隨水擺動，免費自帶基礎綠意並於購買「珊瑚礁及海草林」時自動變得更茂盛且伴隨水草微氣泡
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
@@ -83,6 +83,10 @@
   - 重建 `src/room.js` 三層懸臂橡木貓爬架：改為單一右後方主柱（`x = 10.45, z = -0.85`）配合層板底托架，徹底消除木柱穿過層板同貓身問題
   - 重構 `src/cat.js` 狀態機為零瞬移逐層跳躍（`_hopQueue` `0 ↔ 1 ↔ 2`），並實作 5 段式自然貓咪跳躍：`walk_edge`（行去起跳邊緣）→ `look`（慢慢抬頭／低頭望準目標層板）→ `crouch`（壓低身驅、縮起後腳儲力）→ `air`（拋物線外弧避開板邊）→ `land`（落地屈膝緩衝），加上輕微呼吸起伏
   - 於 `src/audio.js` 新增 5 款溫柔 Web Audio 擬真貓咪音效（雙共振峰「喵～」`playCatMeow`、跳躍前「brrrp?」呼嚕顫音 `playCatTrill`、伸懶腰 26 Hz 呼嚕 `playCatPurr`、輕拍玻璃 `playCatGlassTap` 及輕點水面 `playCatWaterDip`），並串接至 `src/main.js` 與 `index.html`（`?v=1.4.1`）
+- [x] **第 18 步（v1.5.0 專業 Tycoon 經濟平衡重構）**：
+  - **指數買魚定價（`1.16^owned`）**：於 `src/state.js` 實作 `getFishBuyCost()` 並串接至 `src/shop.js` 與 `src/main.js`；高階魚買入價重構為 `$40`–`$3,200`（第 1 條龍魚 `$3,200`、第 5 條 `$5,794`、第 10 條 `$12,169`），基礎產錢重構為 `$3`–`$48`，回本時間由 `6.7 分鐘` 平滑遞增至 `22.7 分鐘`
+  - **防乘數膨脹與升級資金池（Sinks）**：設備＋魚糧全套升級總花費提升至 **`$19,630`**（設備 `$15,000`＋魚糧 `$4,630`），滿級疊加乘數由 `~7.4×` 收斂至 **`3.93×`**；寶箱週期調為 `24s / 18s`、每粒黃金魚子醬 `$8`、升級經驗改為 `level × 6`
+  - **無套利賣魚（`25%–85%`）**：賣魚按基礎買入價 `25%–85%` 計算，消除任何買賣套利漏洞；`index.html` 升至 `?v=1.5.0`
 
 ---
 

@@ -20,7 +20,8 @@ An interactive 3D Three.js aquarium game where you feed sculpted 3D fish, collec
 - **Right-Drag**: Orbit 3D camera
 - **Scroll wheel**: Zoom in / out
 
-## Features (v1.4.0)
+## Features (v1.5.0)
+- **Balanced Tycoon Economy**: Exponential fish scaling (`1.16^owned`), smoothly expanding payback curves (`6.7`–`22.7 min`), `$19,630` total equipment & food sinks, and zero-exploit `25%`–`85%` resale progression.
 - **Lush Planted Aquascape (`src/aquascape.js`, `assets/models/aquascape_driftwood.glb`)**: Natural sunken mossy driftwood & Seiryu rock centerpiece paired with GPU-swaying Vallisneria, Amazon Swords, Rotala stems, and foreground moss tufts (base greenery included free and grows lusher with Coral Reef upgrades).
 - **Fish Inspector, Custom Names & Meaningful Resale**: Toggling `🔍 Fish Info` immediately opens the inspector with `◀ / ▶` fish cycling, custom fish renaming (up to 16 chars) with crisp floating name tags over each fish, and age/level-scaled resale (`30%` up to `110%` at `Lv.5` + 20m).
 - **Balanced Feeding Economy & Responsive Mobile UI**: Dropping food costs `$1/$2/$4/$7` per pellet by food grade (with a free rescue flake if broke with no coins), plus a streamlined 2-row mobile HUD, shop left/right scroll arrows, and Reset moved safely into Settings with two-step confirmation.
@@ -55,7 +56,8 @@ An interactive 3D Three.js aquarium game where you feed sculpted 3D fish, collec
 * **滑鼠右鍵按住拖曳**：360° 旋轉 3D 魚缸視角
 * **滑鼠滾輪**：放大 / 縮小視角
 
-### 遊戲特色與玩法（v1.4.0）
+### 遊戲特色與玩法（v1.5.0）
+- **耐玩 Tycoon 經濟曲線**：採用指數買魚定價（`1.16^owned`）配搭 `6.7–22.7` 分鐘平滑回本曲線、`$19,630` 設備與魚糧升級資金池（Sinks），以及 `25%–85%` 無套利熟成賣魚機制，令早期爽快、中期有策略、後期耐玩。
 - **自然水草造景生態（`src/aquascape.js`、`assets/models/aquascape_driftwood.glb`）**：高質青苔沉木連青龍石主景，配搭 GPU 隨水飄動苦草、亞馬遜皇冠草、宮廷草與前景莫絲草皮（免費自帶基礎綠意，購買「珊瑚礁及海草林」會變得更茂盛並冒出植物氧氣氣泡）。
 - **魚隻資訊卡升級、自訂魚名與高階賣魚獲利**：點擊 `🔍 查看魚隻` 即時開啟資訊卡並支援 `◀ / ▶` 切換魚隻、自訂魚名（最多 16 字）及 3D 魚身上方懸浮顯示高對比魚名標籤；賣魚可騰出魚缸名額或於培育至 `Lv.5` 熟成後以最高 `110%` 買入價賣出獲利。
 - **投糧收費平衡與手機雙行精簡介面**：投糧按粒收費（`$1/$2/$4/$7`，附零元救濟機制），頂部簡化並優化手機雙行佈局及預設收合商店，商店加入左右箭嘴捲動，重設進度安全移入設定彈窗並設兩步確認。

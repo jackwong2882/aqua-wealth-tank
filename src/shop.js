@@ -1,4 +1,4 @@
-import { EQUIPMENT_CATALOG, FISH_SPECIES, FOOD_UPGRADES, MAX_FISH, getFoodCostPerPellet } from './state.js';
+import { EQUIPMENT_CATALOG, FISH_SPECIES, FOOD_UPGRADES, MAX_FISH, getFoodCostPerPellet, getFishBuyCost } from './state.js';
 import { t } from './i18n.js';
 
 export { MAX_FISH };
@@ -137,15 +137,16 @@ export class ShopUI {
 
       Object.values(FISH_SPECIES).forEach((sp) => {
         const owned = counts[sp.id] || 0;
+        const buyCost = getFishBuyCost(sp.id, owned);
         const card = this._createCard({
           emoji: sp.emoji,
           name: t(`fish.${sp.id}.name`),
           badge: owned > 0 ? t('shop.owned', { count: owned }) : t('shop.dropBase', { amount: sp.baseCoin }),
           badgeOwned: owned > 0,
           desc: t(`fish.${sp.id}.desc`),
-          btnText: atCap ? t('shop.tankFull') : t('shop.buy', { cost: sp.cost }),
-          cost: sp.cost,
-          disabled: atCap || state.money < sp.cost,
+          btnText: atCap ? t('shop.tankFull') : t('shop.buy', { cost: buyCost }),
+          cost: buyCost,
+          disabled: atCap || state.money < buyCost,
           maxed: false,
           fishCap: atCap,
           onClick: () => this.onBuyFish(sp.id),

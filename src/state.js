@@ -10,6 +10,7 @@ export const TANK_BOUNDS = {
 };
 
 export const MAX_FISH = 48;
+export const FISH_COST_GROWTH = 1.16;
 
 export const FISH_SPECIES = {
   guppy: {
@@ -17,7 +18,7 @@ export const FISH_SPECIES = {
     dexNo: '001',
     name: 'Golden Guppy',
     emoji: '🐠',
-    cost: 35,
+    cost: 40,
     baseCoin: 3,
     speed: 2.35,
     scale: 0.72,
@@ -40,7 +41,7 @@ export const FISH_SPECIES = {
     dexNo: '002',
     name: 'Neon Tetra',
     emoji: '🐟',
-    cost: 80,
+    cost: 110,
     baseCoin: 5,
     speed: 3.1,
     scale: 0.62,
@@ -62,8 +63,8 @@ export const FISH_SPECIES = {
     dexNo: '003',
     name: 'Siamese Betta',
     emoji: '🟣',
-    cost: 120,
-    baseCoin: 7,
+    cost: 240,
+    baseCoin: 8,
     speed: 1.75,
     scale: 0.92,
     sizeClass: 'medium',
@@ -84,8 +85,8 @@ export const FISH_SPECIES = {
     dexNo: '004',
     name: 'Reef Clownfish',
     emoji: '🐡',
-    cost: 150,
-    baseCoin: 9,
+    cost: 420,
+    baseCoin: 12,
     speed: 2.5,
     scale: 0.88,
     sizeClass: 'medium',
@@ -107,8 +108,8 @@ export const FISH_SPECIES = {
     dexNo: '005',
     name: 'Green Spotted Puffer',
     emoji: '🐡',
-    cost: 200,
-    baseCoin: 12,
+    cost: 680,
+    baseCoin: 16,
     speed: 1.95,
     scale: 0.56,
     sizeClass: 'small',
@@ -130,8 +131,8 @@ export const FISH_SPECIES = {
     dexNo: '006',
     name: 'Royal Angelfish',
     emoji: '🪸',
-    cost: 260,
-    baseCoin: 16,
+    cost: 1100,
+    baseCoin: 22,
     speed: 2.05,
     scale: 1.05,
     sizeClass: 'medium',
@@ -152,8 +153,8 @@ export const FISH_SPECIES = {
     dexNo: '007',
     name: 'Sapphire Discus',
     emoji: '💎',
-    cost: 440,
-    baseCoin: 27,
+    cost: 1850,
+    baseCoin: 32,
     speed: 2.2,
     scale: 1.12,
     sizeClass: 'large',
@@ -174,8 +175,8 @@ export const FISH_SPECIES = {
     dexNo: '008',
     name: 'Golden Arowana',
     emoji: '🐉',
-    cost: 820,
-    baseCoin: 50,
+    cost: 3200,
+    baseCoin: 48,
     speed: 2.65,
     scale: 1.38,
     sizeClass: 'large',
@@ -195,15 +196,15 @@ export const FISH_SPECIES = {
 
 export const ACHIEVEMENTS = [
   { id: 'first_feed', emoji: '🍤', reward: 15 },
-  { id: 'first_sell', emoji: '🤝', reward: 20 },
-  { id: 'school_10', emoji: '🐟', reward: 50 },
-  { id: 'school_25', emoji: '🌊', reward: 150 },
-  { id: 'species_all', emoji: '📖', reward: 300 },
-  { id: 'level_5', emoji: '⭐', reward: 120 },
-  { id: 'earned_1k', emoji: '🪙', reward: 100 },
-  { id: 'earned_10k', emoji: '👑', reward: 500 },
-  { id: 'equip_5', emoji: '⚙️', reward: 120 },
-  { id: 'equip_all', emoji: '🏆', reward: 400 },
+  { id: 'first_sell', emoji: '🤝', reward: 25 },
+  { id: 'school_10', emoji: '🐟', reward: 80 },
+  { id: 'school_25', emoji: '🌊', reward: 250 },
+  { id: 'species_all', emoji: '📖', reward: 600 },
+  { id: 'level_5', emoji: '⭐', reward: 200 },
+  { id: 'earned_1k', emoji: '🪙', reward: 120 },
+  { id: 'earned_10k', emoji: '👑', reward: 800 },
+  { id: 'equip_5', emoji: '⚙️', reward: 180 },
+  { id: 'equip_all', emoji: '🏆', reward: 750 },
 ];
 
 export const EQUIPMENT_CATALOG = [
@@ -212,31 +213,31 @@ export const EQUIPMENT_CATALOG = [
     name: 'Bubble Filter & Air Stone',
     emoji: '🫧',
     maxTier: 3,
-    costs: [90, 220, 480],
-    desc: 'Adds a 3D filter tower & air stone stream. Fish digest food 22% faster per tier.',
+    costs: [160, 520, 1450],
+    desc: 'Adds a 3D filter tower & air stone stream. Fish digest food 15% faster per tier.',
   },
   {
     id: 'reefDecor',
     name: 'Coral Reef & Kelp Forest',
     emoji: '🌿',
     maxTier: 3,
-    costs: [110, 260, 520],
-    desc: 'Grows swaying kelp & glowing corals in the tank. +20% money value per tier.',
+    costs: [220, 680, 1900],
+    desc: 'Grows swaying kelp & glowing corals in the tank. +12% money value per tier.',
   },
   {
     id: 'ledLamp',
     name: 'Full-Spectrum LED Hood',
     emoji: '💡',
     maxTier: 3,
-    costs: [130, 300, 600],
-    desc: 'Mounts an overhead reef light bar with bright water caustics. +15% coin value & faster leveling.',
+    costs: [280, 820, 2200],
+    desc: 'Mounts an overhead reef light bar with bright water caustics. +10% coin value & faster leveling.',
   },
   {
     id: 'treasureChest',
     name: 'Sunken Treasure Chest',
     emoji: '🪙',
     maxTier: 2,
-    costs: [220, 540],
+    costs: [550, 1800],
     desc: 'Animated chest on the sandbed that periodically opens and ejects bonus coins & gems.',
   },
   {
@@ -244,7 +245,7 @@ export const EQUIPMENT_CATALOG = [
     name: 'Robo-Hermit Collector',
     emoji: '🦀',
     maxTier: 2,
-    costs: [260, 620],
+    costs: [750, 2400],
     desc: 'Scuttles along the sandbed automatically collecting fallen money for you!',
   },
   {
@@ -252,8 +253,8 @@ export const EQUIPMENT_CATALOG = [
     name: 'Thermal Glass Heater',
     emoji: '🌡️',
     maxTier: 2,
-    costs: [160, 390],
-    desc: 'Keeps water cozy: dropped coins last 60% longer on the sandbed and fish swim livelier.',
+    costs: [320, 950],
+    desc: 'Keeps water cozy: dropped coins last 50% longer on the sandbed and fish swim livelier.',
   },
 ];
 
@@ -263,16 +264,16 @@ export const FOOD_UPGRADES = [
     name: 'Food Quality',
     emoji: '🍤',
     maxTier: 4,
-    costs: [0, 85, 210, 460],
+    costs: [0, 180, 620, 1850],
     tierNames: ['Basic Flakes', 'Shrimp Pellets', 'Spirulina Feast', 'Golden Caviar'],
-    desc: 'Richer pellets boost coin value by +28% per tier and fill fish faster.',
+    desc: 'Richer pellets boost coin value by +16% per tier and fill fish faster.',
   },
   {
     id: 'multiDrop',
     name: 'Feeder Pinch Size',
     emoji: '✨',
     maxTier: 4,
-    costs: [0, 75, 190, 420],
+    costs: [0, 150, 480, 1350],
     tierNames: ['1 Pellet / Click', '2 Pellets / Click', '3 Pellets / Click', '5 Pellets / Click'],
     desc: 'Drop multiple food pellets with every click to feed a whole school at once.',
   },
@@ -286,8 +287,8 @@ const VALID_SPECIES_IDS = new Set(Object.keys(FISH_SPECIES));
 const VALID_ACHIEVEMENT_IDS = new Set(ACHIEVEMENTS.map((a) => a.id));
 const MAX_FISH_COUNT = MAX_FISH;
 const MAX_MONEY = 1000000000;
-const FULL_SELL_AGE_SEC = 1200; // 20 minutes reaches max +20% age bonus
-const FOOD_COSTS_BY_TIER = [1, 1, 2, 4, 7];
+const FULL_SELL_AGE_SEC = 1200; // 20 minutes reaches max +12% age bonus
+const FOOD_COSTS_BY_TIER = [1, 1, 2, 4, 8];
 const MAX_FISH_NAME_LEN = 16;
 
 function getStorageKey(uid = null) {
@@ -309,12 +310,21 @@ function getFishSellRatio(fishData) {
   const level = clampInt(fishData?.level, 1, 5, 1);
   const ageSec = Math.max(0, Number(fishData?.ageSec) || 0);
   const ageRatio = Math.min(1, ageSec / FULL_SELL_AGE_SEC);
-  const ratio = 0.30 + (level - 1) * 0.15 + ageRatio * 0.20;
-  return Math.max(0.30, Math.min(1.10, ratio));
+  const ratio = 0.25 + (level - 1) * 0.12 + ageRatio * 0.12;
+  return Math.max(0.25, Math.min(0.85, ratio));
 }
 
 /**
- * Computes fish resale price (30% at Lv.1 -> up to 110% at Lv.5 & 20m tank time).
+ * Exponential fish buy price scaling (1.16^owned) to prevent late-game inflation.
+ */
+export function getFishBuyCost(speciesId, ownedCount = 0) {
+  const sp = FISH_SPECIES[speciesId] || FISH_SPECIES.guppy;
+  const n = Math.max(0, Math.floor(Number(ownedCount) || 0));
+  return Math.round(sp.cost * Math.pow(FISH_COST_GROWTH, n));
+}
+
+/**
+ * Computes fish resale price (25% at Lv.1 -> up to 85% at Lv.5 & 20m tank time).
  */
 export function getFishSellPrice(fishData) {
   const sp = FISH_SPECIES[fishData?.species] || FISH_SPECIES.guppy;
@@ -539,15 +549,15 @@ export function clearSavedState(uid = null) {
 }
 
 export function getFoodMultiplier(state) {
-  return 1 + (state.upgrades.foodQuality - 1) * 0.28;
+  return 1 + (state.upgrades.foodQuality - 1) * 0.16;
 }
 
 export function getReefMultiplier(state) {
-  return 1 + state.equipment.reefDecor * 0.2 + state.equipment.ledLamp * 0.15;
+  return 1 + state.equipment.reefDecor * 0.12 + state.equipment.ledLamp * 0.10;
 }
 
 export function getDigestionSpeed(state) {
-  return 1 + state.equipment.airStone * 0.22 + state.equipment.heater * 0.1;
+  return 1 + state.equipment.airStone * 0.15 + state.equipment.heater * 0.08;
 }
 
 export function getPelletsPerClick(state) {

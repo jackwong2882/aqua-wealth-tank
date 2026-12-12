@@ -17,7 +17,7 @@ export class AquariumTank {
     this.crabs = [];
     this.floorObstacles = [];
     this.chest = null;
-    this.chestTimer = 3.5;
+    this.chestTimer = 10.0;
     this.chestOpenProgress = 0;
     this.chestOpening = false;
     this.waterSurface = null;
@@ -856,7 +856,7 @@ export class AquariumTank {
         this.chestOpenProgress = 0;
         const pos = new THREE.Vector3(3.2, TANK_BOUNDS.sandY + 0.75, -0.4);
         onSpawnChestBonus(pos, this.chest.tier);
-        this.chestTimer = this.chest.tier >= 2 ? 9.5 : 14.0;
+        this.chestTimer = this.chest.tier >= 2 ? 18.0 : 24.0;
       }
 
       if (this.chestOpening) {

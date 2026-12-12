@@ -189,7 +189,7 @@ export class ItemManager {
       sinkSpeed: 0.72 + Math.random() * 0.25,
       wobblePhase: Math.random() * Math.PI * 2,
       nutrition: 0.34 + (foodTier - 1) * 0.08,
-      valueMultiplier: 1 + (foodTier - 1) * 0.28,
+      valueMultiplier: 1 + (foodTier - 1) * 0.16,
       life: 16,
       eaten: false,
     };

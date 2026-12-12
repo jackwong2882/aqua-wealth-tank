@@ -16,6 +16,7 @@ import {
   areSavesEquivalent,
   getFishSellPrice,
   getFishSellPercent,
+  getFishBuyCost,
   getFoodMultiplier,
   getReefMultiplier,
   getDigestionSpeed,
@@ -804,14 +805,14 @@ class FishTankGame {
         : t('inspector.statusHealthy');
 
     const maxLevel = entity.level >= 5;
-    const xpNeeded = entity.level * 4;
+    const xpNeeded = entity.level * 6;
     const xpPct = maxLevel ? 100 : Math.min(100, Math.round((entity.xp / xpNeeded) * 100));
     this.inspectorXpBar.style.width = `${xpPct}%`;
     this.inspectorXpText.textContent = maxLevel ? 'MAX' : `${entity.xp}/${xpNeeded}`;
 
     this.inspectorAge.textContent = this._formatDuration(entity.ageSec);
 
-    const levelBonus = 1 + (entity.level - 1) * 0.25;
+    const levelBonus = 1 + (entity.level - 1) * 0.15;
     const estDrop = Math.round(sp.baseCoin * levelBonus * getReefMultiplier(this.state) * getFoodMultiplier(this.state));
     this.inspectorDrop.textContent = `$${estDrop}`;
 
@@ -1437,13 +1438,15 @@ class FishTankGame {
       this.shop.showToast(t('toast.tankCap', { max: MAX_FISH }), true);
       return;
     }
-    if (this.state.money < sp.cost) {
+    const owned = this.state.fish.filter((f) => f.species === speciesId).length;
+    const buyCost = getFishBuyCost(speciesId, owned);
+    if (this.state.money < buyCost) {
       sound.playError();
-      this.shop.showToast(t('toast.needMoneyFish', { cost: sp.cost, name: spName }), true);
+      this.shop.showToast(t('toast.needMoneyFish', { cost: buyCost, name: spName }), true);
       return;
     }
 
-    this.state.money -= sp.cost;
+    this.state.money -= buyCost;
     const fishData = {
       id: `f${this.state.nextFishSeq++}`,
       species: speciesId,
@@ -1597,7 +1600,7 @@ class FishTankGame {
     const digestionSpeed = getDigestionSpeed(this.state);
     const reefMult = getReefMultiplier(this.state);
     const foodMult = getFoodMultiplier(this.state);
-    const coinLifetimeMult = 1 + this.state.equipment.heater * 0.6;
+    const coinLifetimeMult = 1 + this.state.equipment.heater * 0.5;
 
     // Update fish AI, eating, and pooing money
     let hungryCount = 0;
@@ -1617,7 +1620,7 @@ class FishTankGame {
         },
         onPooMoney: (f, pelletBonus) => {
           const tailPos = f.getTailWorldPosition();
-          const levelBonus = 1 + (f.level - 1) * 0.25;
+          const levelBonus = 1 + (f.level - 1) * 0.15;
           const totalVal = f.species.baseCoin * levelBonus * reefMult * Math.max(pelletBonus, foodMult * 0.85);
           this.items.spawnMoneyDrop(tailPos, totalVal, f.species.coinStyle, coinLifetimeMult);
           this.tank.spawnBubble(tailPos.x, tailPos.y, tailPos.z, 0.5, 1.2);
@@ -1670,9 +1673,9 @@ class FishTankGame {
         sound.playAirBubble();
       },
       onSpawnChestBonus: (pos, tier) => {
-        const count = tier >= 2 ? 3 : 2;
+        const count = 2;
         for (let i = 0; i < count; i++) {
-          const val = (6 + tier * 5) * reefMult;
+          const val = (5 + tier * 4) * reefMult;
           // Eject bonus coins radially outward onto clear open sandbed in front/sides of chest
           const angle = Math.PI * 0.2 + (i - (count - 1) / 2) * 0.65 + (Math.random() - 0.5) * 0.25;
           const outX = Math.sin(angle);
