@@ -1654,6 +1654,13 @@ class FishTankGame {
     this.room?.update(dt, elapsed, {
       fishEntities: this.fishEntities,
       onDipWater: (x, y, z) => this.tank?.spawnBubble(x, y, z, 0.45, 1.0),
+      onCatSound: (kind) => {
+        if (kind === 'meow') sound.playCatMeow();
+        else if (kind === 'trill') sound.playCatTrill();
+        else if (kind === 'purr') sound.playCatPurr();
+        else if (kind === 'tap_glass') sound.playCatGlassTap();
+        else if (kind === 'water_dip') sound.playCatWaterDip();
+      },
     });
     this.tank.update(dt, elapsed, {
       equipment: this.state.equipment,

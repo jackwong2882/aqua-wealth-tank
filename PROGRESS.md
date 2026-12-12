@@ -6,9 +6,9 @@
 ---
 
 ## 1. 最新狀態總覽
-- **最後更新日期**：2026-12-11
-- **目前主線功能**：v1.4.0 — 自然水草造景升級（Tripo AI 青苔沉木主景＋Three.js GPU 隨水飄動水草與青苔石生態）
-- **目前階段**：已完成製作、壓縮、魚隻與寄居蟹立體避障修復、Node 物理測試及實機驗收，並已推送至 `origin/main`（`firestore.rules` 已擴充允許魚隻選填 `name` 欄位，記得於 Firebase Console 貼上發布新版規則）
+- **最後更新日期**：2026-12-12
+- **目前主線功能**：v1.4.1 — 橘貓自然動作重構（零瞬移逐層跳躍＋抬頭預備姿勢＋無穿模懸臂貓爬架＋5 款擬真貓咪音效）
+- **目前階段**：已完成實作、Node 零瞬移／無穿模物理測試與實機瀏覽器驗收，並已推送至 `origin/main`（`firestore.rules` 已擴充允許魚隻選填 `name` 欄位，記得於 Firebase Console 貼上發布新版規則）
 - **最新完成重點**：使用 Tripo AI 生成並壓縮 `assets/models/aquascape_driftwood.glb`（`3,368.4 KB -> 605.0 KB`，縮減 `82.0%`，自動裁除方盒底座），並建立 [src/aquascape.js](file:///C:/Users/jackw/.gemini/antigravity/scratch/aqua-wealth-tank/src/aquascape.js) 實作單 Draw Call `InstancedMesh` 苦草／亞馬遜皇冠草／小榕／前景莫絲草皮與 GPU Vertex Shader 隨水擺動，免費自帶基礎綠意並於購買「珊瑚礁及海草林」時自動變得更茂盛且伴隨水草微氣泡
 - **已定案架構**：
   - **託管平台**：GitHub Pages（`https://jackwong2882.github.io/aqua-wealth-tank/`）
@@ -79,6 +79,10 @@
   - 使用 Tripo AI 生成並透過 `scripts/compress-cat-glb.ps1` 壓縮 `assets/models/aquascape_driftwood.glb`（`3,368.4 KB -> 605.0 KB`，`-82.0%`；尚餘 **US\$1.30 / 130 credits**），載入時自動裁除方盒底座並精準平放於沙床
   - 新增 `src/aquascape.js`（`NaturalAquascape`）：繪製 512×512 葉脈透光貼圖，以 `InstancedMesh`＋GPU Vertex Shader 水流擺動打造苦草、亞馬遜皇冠草／小榕、前景莫絲草皮與青苔青龍石；並整合入 `src/tank.js` 取代舊積木海草、支援購買「珊瑚礁及海草林」分階茂盛生長及寄居蟹避障（`index.html` 升至 `?v=1.4.0`）
   - 加入立體魚群防穿模與水草防卡死機制（`src/fish.js`：`swimObstacles` 3D 避障、玻璃牆防夾內推與 1.2 秒自動脫困），並重新拉開珊瑚通道配合寄居蟹 `orbitDir`／`detourTimer` 防震盪繞道（`src/tank.js`）
+- [x] **第 17 步（v1.4.1 橘貓自然動作、無穿模貓爬架與擬真貓咪音效）**：
+  - 重建 `src/room.js` 三層懸臂橡木貓爬架：改為單一右後方主柱（`x = 10.45, z = -0.85`）配合層板底托架，徹底消除木柱穿過層板同貓身問題
+  - 重構 `src/cat.js` 狀態機為零瞬移逐層跳躍（`_hopQueue` `0 ↔ 1 ↔ 2`），並實作 5 段式自然貓咪跳躍：`walk_edge`（行去起跳邊緣）→ `look`（慢慢抬頭／低頭望準目標層板）→ `crouch`（壓低身驅、縮起後腳儲力）→ `air`（拋物線外弧避開板邊）→ `land`（落地屈膝緩衝），加上輕微呼吸起伏
+  - 於 `src/audio.js` 新增 5 款溫柔 Web Audio 擬真貓咪音效（雙共振峰「喵～」`playCatMeow`、跳躍前「brrrp?」呼嚕顫音 `playCatTrill`、伸懶腰 26 Hz 呼嚕 `playCatPurr`、輕拍玻璃 `playCatGlassTap` 及輕點水面 `playCatWaterDip`），並串接至 `src/main.js` 與 `index.html`（`?v=1.4.1`）
 
 ---
 

@@ -493,6 +493,154 @@ class SoundEngine {
     osc.start(now);
     osc.stop(now + 0.24);
   }
+
+  _canPlayCatSfx(cooldownMs = 450) {
+    if (!this.unlocked || this.muted || this.tabHidden || this.volume <= 0.001) return null;
+    const nowMs = performance.now();
+    if (this._lastCatSfxMs && nowMs - this._lastCatSfxMs < cooldownMs) return null;
+    this._lastCatSfxMs = nowMs;
+    return this.ensureContext();
+  }
+
+  // Warm dual-formant "mrr-ow~" cat meow
+  playCatMeow() {
+    const ctx = this._canPlayCatSfx(2500);
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(510, now);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.13);
+    osc.frequency.exponentialRampToValueAtTime(430, now + 0.42);
+
+    const formant1 = ctx.createBiquadFilter();
+    formant1.type = 'bandpass';
+    formant1.frequency.setValueAtTime(980, now);
+    formant1.frequency.linearRampToValueAtTime(1450, now + 0.14);
+    formant1.frequency.linearRampToValueAtTime(860, now + 0.42);
+    formant1.Q.value = 3.2;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(this._gain(0.095), now + 0.055);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.44);
+
+    osc.connect(formant1);
+    formant1.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.46);
+  }
+
+  // Cute rising feline "brrrp?" trill before jumping
+  playCatTrill() {
+    const ctx = this._canPlayCatSfx(700);
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(370, now);
+    osc.frequency.exponentialRampToValueAtTime(690, now + 0.17);
+
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.frequency.value = 26;
+    lfoGain.gain.value = 32;
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.frequency);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1800;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(this._gain(0.075), now + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(ctx.destination);
+    lfo.start(now);
+    osc.start(now);
+    lfo.stop(now + 0.20);
+    osc.stop(now + 0.20);
+  }
+
+  // Soft 26 Hz amplitude-modulated warm purr during stretch
+  playCatPurr() {
+    const ctx = this._canPlayCatSfx(2200);
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(52, now);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 260;
+
+    const am = ctx.createOscillator();
+    const amGain = ctx.createGain();
+    am.frequency.value = 26;
+    amGain.gain.value = this._gain(0.032);
+
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.linearRampToValueAtTime(this._gain(0.055), now + 0.18);
+    master.gain.setValueAtTime(this._gain(0.055), now + 0.58);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + 0.88);
+
+    am.connect(amGain);
+    amGain.connect(master.gain);
+    osc.connect(lp);
+    lp.connect(master);
+    master.connect(ctx.destination);
+
+    am.start(now);
+    osc.start(now);
+    am.stop(now + 0.90);
+    osc.stop(now + 0.90);
+  }
+
+  // Delicate muted glass tap when cat paws the tank
+  playCatGlassTap() {
+    const ctx = this._canPlayCatSfx(320);
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(980, now);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.045);
+    gain.gain.setValueAtTime(this._gain(0.032), now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.06);
+  }
+
+  // Tiny water-surface plip when cat dips its paw
+  playCatWaterDip() {
+    const ctx = this._canPlayCatSfx(450);
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, now);
+    osc.frequency.exponentialRampToValueAtTime(760, now + 0.06);
+    gain.gain.setValueAtTime(this._gain(0.038), now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
 }
 
 export const sound = new SoundEngine();

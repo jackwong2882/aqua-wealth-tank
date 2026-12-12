@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const BONE_COUNT = 19;
-const LOUNGE_Y = -2.35;
-const DESK_Y = -4.81;
-const PERCH_TOP_Y = 3.92;
-const DESK_BEHAVIOR_POOL = ['walk', 'watch', 'watch', 'tap_glass', 'stretch', 'dip_paw', 'jump_off'];
+const SHELVES = [
+  { y: -2.35, minX: 8.05, maxX: 9.55, minZ: -0.15, maxZ: 0.95, launchX: 9.20, launchZ: 0.35 }, // 0: lounge
+  { y: 0.80,  minX: 8.75, maxX: 9.85, minZ: -0.35, maxZ: 0.65, launchX: 9.25, launchZ: 0.25 }, // 1: mid
+  { y: 3.92,  minX: 7.95, maxX: 8.95, minZ: -0.15, maxZ: 0.85, launchX: 8.45, launchZ: 0.35 }, // 2: top
+];
+const LOUNGE_BEHAVIORS = ['walk', 'watch', 'watch', 'tap_glass', 'stretch', 'climb_mid', 'dip_paw'];
 
 function clamp01(v) {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -50,7 +52,7 @@ export class RoomOrangeCat {
     this.parentGroup = parentGroup;
     this.modelUrl = modelUrl;
     this.root = new THREE.Group();
-    this.root.position.set(8.85, LOUNGE_Y, 0.45);
+    this.root.position.set(8.85, SHELVES[0].y, 0.45);
     this.root.rotation.y = Math.PI * 0.85;
     this.root.visible = false;
     this.parentGroup.add(this.root);
@@ -79,19 +81,20 @@ export class RoomOrangeCat {
     this._earActive = false;
     this._earMode = 0;
 
-    // Behavior state machine
+    // Behavior state machine (zero teleporting, step-by-step shelf hopping)
+    this.level = 0; // 0: lounge, 1: mid, 2: top
     this.state = 'watch';
-    this.loc = 'desk'; // 'desk' | 'step' | 'perch'
+    this._pendingState = 'watch';
+    this._hopQueue = [];
+    this._activeHop = null;
     this.stateClock = 0;
     this.stateTimer = 5.5;
     this.targetX = 8.85;
     this.targetZ = 0.45;
-    this.jumpPhase = 'none';
-    this.jumpProg = 0;
-    this.jumpFromX = 8.85;
-    this.jumpFromY = LOUNGE_Y;
-    this.jumpFromZ = 0.45;
     this._dipRippleTimer = 0;
+    this._tapSoundCooldown = 0;
+    this._meowCooldown = 8.0;
+    this._purrPlayed = false;
     this._watchFishIdx = 0;
 
     this._loadModel();
@@ -524,71 +527,98 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
     }
   }
 
-  _enterState(nextState) {
-    this.state = nextState;
+  _setShelfTargets(state, level) {
+    const sh = SHELVES[level] || SHELVES[0];
+    this.state = state;
     this.stateClock = 0;
-    this.jumpPhase = 'none';
+    this._purrPlayed = false;
 
-    if (nextState === 'walk') {
-      if (this.loc !== 'desk') {
-        this.root.position.set(8.95, LOUNGE_Y, 0.45);
-        this.loc = 'desk';
-      }
-      this.targetX = 8.15 + Math.random() * 1.75;
-      this.targetZ = -0.45 + Math.random() * 1.55;
-      this.stateTimer = 4.6 + Math.random() * 2.8;
-    } else if (nextState === 'watch') {
-      this.loc = 'desk';
-      this.targetX = 8.75;
-      this.targetZ = 0.45;
-      this.stateTimer = 5.5 + Math.random() * 3.0;
-    } else if (nextState === 'tap_glass') {
-      this.loc = 'desk';
-      this.targetX = 8.05;
+    if (state === 'walk') {
+      this.targetX = sh.minX + Math.random() * (sh.maxX - sh.minX);
+      this.targetZ = sh.minZ + Math.random() * (sh.maxZ - sh.minZ);
+      this.stateTimer = 4.8 + Math.random() * 2.8;
+    } else if (state === 'watch') {
+      this.targetX = level === 0 ? 8.75 : sh.launchX;
+      this.targetZ = sh.launchZ;
+      this.stateTimer = 5.2 + Math.random() * 3.0;
+    } else if (state === 'tap_glass') {
+      this.targetX = SHELVES[0].minX;
       this.targetZ = 0.35;
       this.stateTimer = 5.0;
-    } else if (nextState === 'stretch') {
-      this.loc = 'desk';
+    } else if (state === 'stretch') {
       this.targetX = 8.95;
       this.targetZ = 0.45;
-      this.stateTimer = 4.5;
-    } else if (nextState === 'jump_off') {
-      this.loc = 'desk';
-      this.jumpPhase = 'prep';
-      this.jumpFromX = this.root.position.x;
-      this.jumpFromY = this.root.position.y;
-      this.jumpFromZ = this.root.position.z;
-      this.targetX = 9.15;
-      this.targetZ = 0.65;
-      this.stateTimer = 4.6;
-    } else if (nextState === 'jump_on') {
-      this.jumpPhase = 'prep';
-      this.jumpFromX = this.root.position.x;
-      this.jumpFromY = this.root.position.y;
-      this.jumpFromZ = this.root.position.z;
-      this.targetX = 8.85;
-      this.targetZ = 0.45;
-      this.stateTimer = 3.6;
-    } else if (nextState === 'dip_paw') {
-      this.loc = 'perch';
-      this.jumpPhase = 'hop_up';
-      this.jumpFromX = this.root.position.x;
-      this.jumpFromY = this.root.position.y;
-      this.jumpFromZ = this.root.position.z;
-      this.targetX = 8.05;
+      this.stateTimer = 4.2;
+    } else if (state === 'dip_paw') {
+      this.targetX = SHELVES[2].minX + 0.12;
       this.targetZ = 0.35;
       this.stateTimer = 6.2;
     }
   }
 
-  _pickNextAutoState() {
-    if (this.loc === 'step' || this.loc === 'perch') {
-      this._enterState('jump_on');
+  _beginNextHop() {
+    if (this._hopQueue.length === 0) {
+      this._activeHop = null;
+      this._setShelfTargets(this._pendingState, this.level);
       return;
     }
-    let next = DESK_BEHAVIOR_POOL[Math.floor(Math.random() * DESK_BEHAVIOR_POOL.length)];
+    const toLevel = this._hopQueue.shift();
+    const fromLevel = this.level;
+    const fromShelf = SHELVES[fromLevel];
+    const toShelf = SHELVES[toLevel];
+    this._activeHop = {
+      fromLevel,
+      toLevel,
+      isUp: toLevel > fromLevel,
+      phase: 'walk_edge', // 'walk_edge' -> 'look' -> 'crouch' -> 'air' -> 'land'
+      clock: 0,
+      edgeX: fromShelf.launchX,
+      edgeZ: fromShelf.launchZ,
+      fromX: fromShelf.launchX,
+      fromY: fromShelf.y,
+      fromZ: fromShelf.launchZ,
+      landX: toShelf.launchX,
+      landZ: toShelf.launchZ,
+      trillPlayed: false,
+    };
+  }
+
+  _requestTransition(targetState, targetLevel) {
+    this._pendingState = targetState;
+    if (targetLevel === this.level) {
+      this._setShelfTargets(targetState, targetLevel);
+      return;
+    }
+    this._hopQueue = [];
+    const dir = targetLevel > this.level ? 1 : -1;
+    for (let lv = this.level + dir; dir > 0 ? lv <= targetLevel : lv >= targetLevel; lv += dir) {
+      this._hopQueue.push(lv);
+    }
+    this._beginNextHop();
+  }
+
+  _pickNextAutoState() {
+    if (this.level === 2) {
+      this._requestTransition('watch', 0);
+      return;
+    }
+    if (this.level === 1) {
+      if (Math.random() < 0.45) {
+        this._requestTransition('dip_paw', 2);
+      } else {
+        this._requestTransition('watch', 0);
+      }
+      return;
+    }
+    let next = LOUNGE_BEHAVIORS[Math.floor(Math.random() * LOUNGE_BEHAVIORS.length)];
     if (next === this.state) next = 'watch';
-    this._enterState(next);
+    if (next === 'dip_paw') {
+      this._requestTransition('dip_paw', 2);
+    } else if (next === 'climb_mid') {
+      this._requestTransition('watch', 1);
+    } else {
+      this._requestTransition(next, 0);
+    }
   }
 
   _updateMicroAnimations(dt, elapsed) {
@@ -664,7 +694,7 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
     this.uniforms.uEarR.value.set(idleRollR + flickR, idlePitchR - Math.abs(flickR) * 0.65);
   }
 
-  update(dt, elapsed, { fishEntities = null, onDipWater = null } = {}) {
+  update(dt, elapsed, { fishEntities = null, onDipWater = null, onCatSound = null } = {}) {
     if (!this.loaded || !this.bones) return;
 
     if (this.graphicsQuality === 'low') {
@@ -675,11 +705,16 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
     }
 
     const b = this.bones;
-    const smooth = Math.min(1, dt * 8.5);
+    const smooth = Math.min(1, dt * 6.8);
     this.stateClock += dt;
-    this.stateTimer -= dt;
-    if (this.stateTimer <= 0) {
-      this._pickNextAutoState();
+    this._meowCooldown = Math.max(0, this._meowCooldown - dt);
+    this._tapSoundCooldown = Math.max(0, this._tapSoundCooldown - dt);
+
+    if (!this._activeHop) {
+      this.stateTimer -= dt;
+      if (this.stateTimer <= 0) {
+        this._pickNextAutoState();
+      }
     }
 
     const root = b[0];
@@ -693,7 +728,7 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
 
     const phi = elapsed * 5.2;
     let walking = false;
-    let rootY = 0.36;
+    let rootY = 0.36 + Math.sin(elapsed * 2.1) * 0.006; // subtle idle breathing
     let rootRotX = 0;
     let rootRotZ = 0;
     let spineFRotY = 0, spineFRotZ = 0;
@@ -704,18 +739,124 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
     let tailAmp = 0.14;
     let tailFreq = 2.2;
 
-    if (this.state === 'walk') {
+    if (this._activeHop) {
+      const hop = this._activeHop;
+      const fromShelf = SHELVES[hop.fromLevel];
+      const toShelf = SHELVES[hop.toLevel];
+      hop.clock += dt;
+
+      if (hop.phase === 'walk_edge') {
+        const dx = hop.edgeX - this.root.position.x;
+        const dz = hop.edgeZ - this.root.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.14) {
+          walking = true;
+          this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.atan2(-dz, dx), dt * 5.0);
+          const step = Math.min(dist, 0.92 * dt);
+          this.root.position.x += (dx / dist) * step;
+          this.root.position.z += (dz / dist) * step;
+        } else {
+          hop.phase = 'look';
+          hop.clock = 0;
+        }
+      } else if (hop.phase === 'look') {
+        // Slowly raise (or lower) head & neck to look at target shelf before jumping
+        const aimDx = hop.landX - this.root.position.x;
+        const aimDz = hop.landZ - this.root.position.z;
+        const aimYaw = Math.hypot(aimDx, aimDz) > 0.05 ? Math.atan2(-aimDz, aimDx) : Math.PI;
+        this.root.rotation.y = lerpAngle(this.root.rotation.y, aimYaw, dt * 4.5);
+
+        const u = smoothstep(0, 0.75, hop.clock);
+        const dirSign = hop.isUp ? 1 : -1;
+        neckRotZ = dirSign * 0.36 * u;
+        headRotZ = dirSign * 0.28 * u;
+        spineFRotZ = dirSign * 0.08 * u;
+        resetLegNeutral(flU, flL, flP, smooth);
+        resetLegNeutral(frU, frL, frP, smooth);
+        resetLegNeutral(blU, blL, blP, smooth);
+        resetLegNeutral(brU, brL, brP, smooth);
+        tailAmp = 0.18;
+        tailFreq = 2.8;
+        if (hop.clock >= 0.75) {
+          hop.phase = 'crouch';
+          hop.clock = 0;
+        }
+      } else if (hop.phase === 'crouch') {
+        if (!hop.trillPlayed) {
+          hop.trillPlayed = true;
+          onCatSound?.('trill');
+        }
+        const u = smoothstep(0, 0.55, hop.clock);
+        const dirSign = hop.isUp ? 1 : -1;
+        rootY = lerpVal(0.36, 0.25, u);
+        rootRotZ = hop.isUp ? -0.10 * u : 0.08 * u;
+        neckRotZ = dirSign * 0.38;
+        headRotZ = dirSign * 0.26;
+        flU.rotation.z = lerpVal(flU.rotation.z, 0.28, smooth);
+        frU.rotation.z = lerpVal(frU.rotation.z, 0.28, smooth);
+        blU.rotation.z = lerpVal(blU.rotation.z, 0.52, smooth);
+        brU.rotation.z = lerpVal(brU.rotation.z, 0.52, smooth);
+        blL.rotation.z = lerpVal(blL.rotation.z, -0.82, smooth);
+        brL.rotation.z = lerpVal(brL.rotation.z, -0.82, smooth);
+        if (hop.clock >= 0.55) {
+          hop.phase = 'air';
+          hop.clock = 0;
+          hop.fromX = this.root.position.x;
+          hop.fromY = this.root.position.y;
+          hop.fromZ = this.root.position.z;
+        }
+      } else if (hop.phase === 'air') {
+        const dur = 0.68;
+        const u = Math.min(1, hop.clock / dur);
+        // Outward +X clearance arc so cat clears shelf lips cleanly without clipping
+        const lipClear = Math.sin(u * Math.PI) * 0.55;
+        const arcH = hop.isUp ? 1.05 : 0.85;
+        this.root.position.x = THREE.MathUtils.lerp(hop.fromX, hop.landX, u) + lipClear;
+        this.root.position.z = THREE.MathUtils.lerp(hop.fromZ, hop.landZ, u);
+        this.root.position.y = THREE.MathUtils.lerp(fromShelf.y, toShelf.y, u) + Math.sin(u * Math.PI) * arcH;
+        rootRotZ = u < 0.45 ? 0.32 : -0.28;
+        neckRotZ = u < 0.5 ? 0.22 : -0.14;
+        flU.rotation.z = lerpVal(flU.rotation.z, 0.78, smooth);
+        frU.rotation.z = lerpVal(frU.rotation.z, 0.78, smooth);
+        blU.rotation.z = lerpVal(blU.rotation.z, -0.68, smooth);
+        brU.rotation.z = lerpVal(brU.rotation.z, -0.68, smooth);
+        if (u >= 1) {
+          hop.phase = 'land';
+          hop.clock = 0;
+          this.level = hop.toLevel;
+          this.root.position.set(hop.landX, toShelf.y, hop.landZ);
+        }
+      } else if (hop.phase === 'land') {
+        const u = Math.min(1, hop.clock / 0.42);
+        const dip = Math.sin(u * Math.PI);
+        rootY = 0.36 - dip * 0.08;
+        flU.rotation.z = lerpVal(flU.rotation.z, 0.16 * dip, smooth);
+        frU.rotation.z = lerpVal(frU.rotation.z, 0.16 * dip, smooth);
+        blU.rotation.z = lerpVal(blU.rotation.z, 0.18 * dip, smooth);
+        brU.rotation.z = lerpVal(brU.rotation.z, 0.18 * dip, smooth);
+        flL.rotation.z = lerpVal(flL.rotation.z, -0.25 * dip, smooth);
+        frL.rotation.z = lerpVal(frL.rotation.z, -0.25 * dip, smooth);
+        if (u >= 1) {
+          if (this._hopQueue.length === 0 && this._meowCooldown <= 0 && Math.random() < 0.45) {
+            this._meowCooldown = 14.0;
+            onCatSound?.('meow');
+          }
+          this._beginNextHop();
+        }
+      }
+    } else if (this.state === 'walk') {
+      const sh = SHELVES[this.level] || SHELVES[0];
       walking = true;
       const dx = this.targetX - this.root.position.x;
       const dz = this.targetZ - this.root.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 0.18) {
-        this.targetX = 8.15 + Math.random() * 1.75;
-        this.targetZ = -0.45 + Math.random() * 1.55;
+      if (dist < 0.16) {
+        this.targetX = sh.minX + Math.random() * (sh.maxX - sh.minX);
+        this.targetZ = sh.minZ + Math.random() * (sh.maxZ - sh.minZ);
       } else {
         const yaw = Math.atan2(-dz, dx);
         this.root.rotation.y = lerpAngle(this.root.rotation.y, yaw, dt * 4.5);
-        const step = Math.min(dist, 0.95 * dt);
+        const step = Math.min(dist, 0.88 * dt);
         this.root.position.x += (dx / dist) * step;
         this.root.position.z += (dz / dist) * step;
       }
@@ -729,7 +870,7 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
       const dx = this.targetX - this.root.position.x;
       const dz = this.targetZ - this.root.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 0.18) {
+      if (dist > 0.16) {
         walking = true;
         this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.atan2(-dz, dx), dt * 4.5);
         const step = Math.min(dist, 0.85 * dt);
@@ -768,15 +909,19 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
       const dx = this.targetX - this.root.position.x;
       const dz = this.targetZ - this.root.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 0.16) {
+      if (dist > 0.15) {
         walking = true;
         this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.atan2(-dz, dx), dt * 5);
-        const step = Math.min(dist, 1.05 * dt);
+        const step = Math.min(dist, 0.98 * dt);
         this.root.position.x += (dx / dist) * step;
         this.root.position.z += (dz / dist) * step;
       } else {
         this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.PI, dt * 5);
         const pat = Math.sin(elapsed * 6.5);
+        if (pat > 0.88 && this._tapSoundCooldown <= 0) {
+          this._tapSoundCooldown = 0.65;
+          onCatSound?.('tap_glass');
+        }
         spineFRotZ = 0.16;
         neckRotZ = -0.08;
         flScaleY = 1.04;
@@ -790,6 +935,10 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
         tailFreq = 4.2;
       }
     } else if (this.state === 'stretch') {
+      if (!this._purrPlayed) {
+        this._purrPlayed = true;
+        onCatSound?.('purr');
+      }
       rootY = 0.32;
       rootRotZ = -0.20;
       spineFRotZ = -0.10;
@@ -807,92 +956,18 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
       brU.rotation.z = lerpVal(brU.rotation.z, -0.22, smooth);
       brL.rotation.z = lerpVal(brL.rotation.z, 0.14, smooth);
       brP.rotation.z = lerpVal(brP.rotation.z, 0, smooth);
-    } else if (this.state === 'jump_off') {
-      if (this.jumpPhase === 'prep') {
-        this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.PI * 0.35, dt * 5);
-        rootY = 0.28;
-        flU.rotation.z = lerpVal(flU.rotation.z, 0.25, smooth);
-        frU.rotation.z = lerpVal(frU.rotation.z, 0.25, smooth);
-        blU.rotation.z = lerpVal(blU.rotation.z, 0.45, smooth);
-        brU.rotation.z = lerpVal(brU.rotation.z, 0.45, smooth);
-        blL.rotation.z = lerpVal(blL.rotation.z, -0.75, smooth);
-        brL.rotation.z = lerpVal(brL.rotation.z, -0.75, smooth);
-        if (this.stateClock > 0.6) {
-          this.jumpPhase = 'air';
-          this.jumpProg = 0;
-          this.jumpFromX = this.root.position.x;
-          this.jumpFromY = this.root.position.y;
-          this.jumpFromZ = this.root.position.z;
-        }
-      } else if (this.jumpPhase === 'air') {
-        this.jumpProg = Math.min(1, this.jumpProg + dt * 1.45);
-        const u = this.jumpProg;
-        this.root.position.x = THREE.MathUtils.lerp(this.jumpFromX, this.targetX, u);
-        this.root.position.z = THREE.MathUtils.lerp(this.jumpFromZ, this.targetZ, u);
-        this.root.position.y = THREE.MathUtils.lerp(this.jumpFromY, DESK_Y, u) + Math.sin(u * Math.PI) * 1.55;
-        rootRotZ = u < 0.45 ? 0.28 : -0.32;
-        flU.rotation.z = lerpVal(flU.rotation.z, 0.72, smooth);
-        frU.rotation.z = lerpVal(frU.rotation.z, 0.72, smooth);
-        blU.rotation.z = lerpVal(blU.rotation.z, -0.68, smooth);
-        brU.rotation.z = lerpVal(brU.rotation.z, -0.68, smooth);
-        if (this.jumpProg >= 1) {
-          this.jumpPhase = 'land';
-          this.loc = 'step';
-        }
-      } else {
-        resetLegNeutral(flU, flL, flP, smooth);
-        resetLegNeutral(frU, frL, frP, smooth);
-        resetLegNeutral(blU, blL, blP, smooth);
-        resetLegNeutral(brU, brL, brP, smooth);
-      }
-    } else if (this.state === 'jump_on') {
-      if (this.jumpPhase === 'prep') {
-        this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.PI, dt * 6);
-        rootY = 0.28;
-        neckRotZ = 0.22;
-        headRotZ = 0.16;
-        if (this.stateClock > 0.55) {
-          this.jumpPhase = 'air';
-          this.jumpProg = 0;
-          this.jumpFromX = this.root.position.x;
-          this.jumpFromY = this.root.position.y;
-          this.jumpFromZ = this.root.position.z;
-        }
-      } else if (this.jumpPhase === 'air') {
-        this.jumpProg = Math.min(1, this.jumpProg + dt * 1.5);
-        const u = this.jumpProg;
-        this.root.position.x = THREE.MathUtils.lerp(this.jumpFromX, this.targetX, u);
-        this.root.position.z = THREE.MathUtils.lerp(this.jumpFromZ, this.targetZ, u);
-        this.root.position.y = THREE.MathUtils.lerp(this.jumpFromY, LOUNGE_Y, u) + Math.sin(u * Math.PI) * 1.75;
-        rootRotZ = u < 0.5 ? 0.34 : -0.22;
-        flU.rotation.z = lerpVal(flU.rotation.z, 0.75, smooth);
-        frU.rotation.z = lerpVal(frU.rotation.z, 0.75, smooth);
-        blU.rotation.z = lerpVal(blU.rotation.z, -0.65, smooth);
-        brU.rotation.z = lerpVal(brU.rotation.z, -0.65, smooth);
-        if (this.jumpProg >= 1) {
-          this.jumpPhase = 'land';
-          this.loc = 'desk';
-        }
-      } else {
-        resetLegNeutral(flU, flL, flP, smooth);
-        resetLegNeutral(frU, frL, frP, smooth);
-        resetLegNeutral(blU, blL, blP, smooth);
-        resetLegNeutral(brU, brL, brP, smooth);
-      }
     } else if (this.state === 'dip_paw') {
-      if (this.jumpPhase === 'hop_up') {
-        this.jumpProg = Math.min(1, this.jumpProg + dt * 1.25);
-        const u = this.jumpProg;
-        this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.PI, dt * 6);
-        this.root.position.x = THREE.MathUtils.lerp(this.jumpFromX, this.targetX, u);
-        this.root.position.z = THREE.MathUtils.lerp(this.jumpFromZ, this.targetZ, u);
-        this.root.position.y = THREE.MathUtils.lerp(this.jumpFromY, PERCH_TOP_Y, u) + Math.sin(u * Math.PI) * 1.45;
-        rootRotZ = 0.25;
-        if (this.jumpProg >= 1) {
-          this.jumpPhase = 'rim';
-          this.loc = 'perch';
-        }
+      const dx = this.targetX - this.root.position.x;
+      const dz = this.targetZ - this.root.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 0.14) {
+        walking = true;
+        this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.atan2(-dz, dx), dt * 5);
+        const step = Math.min(dist, 0.85 * dt);
+        this.root.position.x += (dx / dist) * step;
+        this.root.position.z += (dz / dist) * step;
       } else {
+        this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.PI, dt * 5);
         spineFRotZ = -0.26;
         neckRotZ = -0.22;
         headRotZ = -0.14;
@@ -904,8 +979,9 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
           flL.rotation.z = lerpVal(flL.rotation.z, -0.20 + dip * 0.14, smooth);
           this._dipRippleTimer -= dt;
           if (dip > 0.7 && this._dipRippleTimer <= 0) {
-            this._dipRippleTimer = 0.60;
+            this._dipRippleTimer = 0.65;
             onDipWater?.(6.65, 3.76, 0.35);
+            onCatSound?.('water_dip');
           }
         } else {
           flU.rotation.z = lerpVal(flU.rotation.z, 0.85, smooth);

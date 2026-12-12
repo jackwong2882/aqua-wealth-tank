@@ -117,14 +117,26 @@ export class CozyRoomBackdrop {
     trimBand.position.set(0, -6.9, -2.0);
     this.group.add(trimBand);
 
-    // 3-step oak cat climbing perch beside the right tank wall
-    // Step 1 is a wide lounge shelf (top y = -2.35) clearly visible above the bottom shop UI
+    // 3-step cantilevered oak cat climbing perch beside the right tank wall:
+    // Single back-right spine post at (10.45, -0.85) + under-shelf brackets so NO pole pierces any shelf or cat body
     const perchGroup = new THREE.Group();
     const postMat = new THREE.MeshStandardMaterial({ color: 0x8f6239, roughness: 0.78 });
+    const spineX = 10.45;
+    const spineZ = -0.85;
+    const spineH = 3.92 - (-4.81);
+    const spinePost = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.17, spineH, 12),
+      postMat
+    );
+    spinePost.position.set(spineX, -4.81 + spineH * 0.5, spineZ);
+    spinePost.castShadow = true;
+    spinePost.receiveShadow = true;
+    perchGroup.add(spinePost);
+
     const stepSpecs = [
-      { x: 8.95, y: -2.43, z: 0.35, w: 3.0, d: 2.4 },
-      { x: 9.05, y: 0.72, z: -0.55, w: 2.0, d: 1.6 },
-      { x: 8.15, y: 3.84, z: 0.35, w: 2.15, d: 1.7 },
+      { x: 8.85, y: -2.43, z: 0.45, w: 2.8, d: 2.0 },
+      { x: 9.35, y: 0.72, z: 0.15, w: 2.0, d: 1.65 },
+      { x: 8.35, y: 3.84, z: 0.35, w: 2.15, d: 1.65 },
     ];
     for (const st of stepSpecs) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(st.w, 0.16, st.d), woodMat);
@@ -133,10 +145,14 @@ export class CozyRoomBackdrop {
       plank.receiveShadow = true;
       perchGroup.add(plank);
 
-      const postH = st.y - (-4.81);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, postH, 10), postMat);
-      post.position.set(st.x + st.w * 0.28, -4.81 + postH * 0.5, st.z);
-      perchGroup.add(post);
+      // Horizontal/angled bracket arm strictly underneath the shelf (never protruding above plank top)
+      const dx = st.x - spineX;
+      const dz = st.z - spineZ;
+      const armLen = Math.hypot(dx, dz);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(armLen, 0.14, 0.16), postMat);
+      arm.position.set((st.x + spineX) * 0.5, st.y - 0.15, (st.z + spineZ) * 0.5);
+      arm.rotation.y = -Math.atan2(dz, dx);
+      perchGroup.add(arm);
     }
     this.group.add(perchGroup);
 
@@ -688,6 +704,7 @@ export class CozyRoomBackdrop {
           this._spawnWaterRipple(x, z);
           ctx.onDipWater?.(x, y, z);
         },
+        onCatSound: ctx.onCatSound,
       });
     }
     for (const r of this.waterRipples) {
