@@ -117,13 +117,15 @@ export class CozyRoomBackdrop {
     trimBand.position.set(0, -6.9, -2.0);
     this.group.add(trimBand);
 
-    // 3-step cantilevered oak cat climbing perch beside the right tank wall:
-    // Single back-right spine post at (10.45, -0.85) + under-shelf brackets so NO pole pierces any shelf or cat body
+    // 3-step cantilevered staggered oak cat tree beside the right tank wall:
+    // Positioned forward along the right glass (z ~ 2.05..2.45) with a single back-right
+    // spine post at (10.85, 0.75) so the tank's front-right vertical frame never slices
+    // across the cat and launch zones have zero overhead plank obstruction
     const perchGroup = new THREE.Group();
     const postMat = new THREE.MeshStandardMaterial({ color: 0x8f6239, roughness: 0.78 });
-    const spineX = 10.45;
-    const spineZ = -0.85;
-    const spineH = 3.92 - (-4.81);
+    const spineX = 10.85;
+    const spineZ = 0.75;
+    const spineH = 4.14 - (-4.81);
     const spinePost = new THREE.Mesh(
       new THREE.CylinderGeometry(0.14, 0.17, spineH, 12),
       postMat
@@ -134,9 +136,9 @@ export class CozyRoomBackdrop {
     perchGroup.add(spinePost);
 
     const stepSpecs = [
-      { x: 8.85, y: -2.43, z: 0.45, w: 2.8, d: 2.0 },
-      { x: 9.35, y: 0.72, z: 0.15, w: 2.0, d: 1.65 },
-      { x: 8.35, y: 3.84, z: 0.35, w: 2.15, d: 1.65 },
+      { x: 8.65, y: -2.43, z: 2.35, w: 2.30, d: 1.80 },  // Level 0 top = -2.35 (x: 7.50..9.80)
+      { x: 10.15, y: 0.77, z: 2.05, w: 1.80, d: 1.55 },  // Level 1 top =  0.85 (x: 9.25..11.05)
+      { x: 8.35, y: 4.06, z: 2.45, w: 1.80, d: 1.65 },   // Level 2 top =  4.14 (x: 7.45..9.25, clear of front frame)
     ];
     for (const st of stepSpecs) {
       const plank = new THREE.Mesh(new THREE.BoxGeometry(st.w, 0.16, st.d), woodMat);

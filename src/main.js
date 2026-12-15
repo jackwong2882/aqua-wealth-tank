@@ -161,7 +161,7 @@ class FishTankGame {
     const w = window.innerWidth;
     const h = window.innerHeight;
     this.camera = new THREE.PerspectiveCamera(46, w / h, 0.1, 100);
-    this.camera.position.set(0, 1.4, 15.2);
+    this.camera.position.set(0, 1.85, 19.2);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setSize(w, h);
@@ -180,9 +180,9 @@ class FishTankGame {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.07;
-    this.controls.target.set(0, -0.35, 0);
+    this.controls.target.set(0, 0.25, 0);
     this.controls.minDistance = 8.5;
-    this.controls.maxDistance = 20;
+    this.controls.maxDistance = 23;
     this.controls.minPolarAngle = 0.25;
     this.controls.maxPolarAngle = Math.PI * 0.54;
     this.controls.minAzimuthAngle = -Math.PI * 0.36;

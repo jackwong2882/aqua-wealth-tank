@@ -3,9 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const BONE_COUNT = 19;
 const SHELVES = [
-  { y: -2.35, minX: 8.05, maxX: 9.55, minZ: -0.15, maxZ: 0.95, launchX: 9.20, launchZ: 0.35 }, // 0: lounge
-  { y: 0.80,  minX: 8.75, maxX: 9.85, minZ: -0.35, maxZ: 0.65, launchX: 9.25, launchZ: 0.25 }, // 1: mid
-  { y: 3.92,  minX: 7.95, maxX: 8.95, minZ: -0.15, maxZ: 0.85, launchX: 8.45, launchZ: 0.35 }, // 2: top
+  { y: -2.35, minX: 8.15, maxX: 9.25, minZ: 1.85, maxZ: 2.75, launchUpX: 8.30, launchUpZ: 2.35, launchDownX: 8.40, launchDownZ: 2.35, landX: 8.35, landZ: 2.35 }, // 0: lounge
+  { y: 0.85,  minX: 9.55, maxX: 10.45, minZ: 1.65, maxZ: 2.40, launchUpX: 10.20, launchUpZ: 2.10, launchDownX: 9.75, launchDownZ: 2.10, landX: 10.15, landZ: 2.10 }, // 1: mid
+  { y: 4.14,  minX: 7.95, maxX: 8.85, minZ: 2.00, maxZ: 2.75, launchUpX: 8.35, launchUpZ: 2.45, launchDownX: 8.85, launchDownZ: 2.45, landX: 8.35, landZ: 2.45 }, // 2: top (flush with tank rim & unobstructed)
 ];
 const LOUNGE_BEHAVIORS = ['walk', 'watch', 'watch', 'tap_glass', 'stretch', 'climb_mid', 'dip_paw'];
 
@@ -52,7 +52,7 @@ export class RoomOrangeCat {
     this.parentGroup = parentGroup;
     this.modelUrl = modelUrl;
     this.root = new THREE.Group();
-    this.root.position.set(8.85, SHELVES[0].y, 0.45);
+    this.root.position.set(8.65, SHELVES[0].y, 2.35);
     this.root.rotation.y = Math.PI * 0.85;
     this.root.visible = false;
     this.parentGroup.add(this.root);
@@ -502,7 +502,7 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
     const size = new THREE.Vector3();
     geom.boundingBox.getSize(size);
     const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-    skinned.scale.setScalar(2.55 / maxDim);
+    skinned.scale.setScalar(2.35 / maxDim);
 
     this._setupFacialRig(skinned);
     this.skinnedMesh = skinned;
@@ -538,20 +538,20 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
       this.targetZ = sh.minZ + Math.random() * (sh.maxZ - sh.minZ);
       this.stateTimer = 4.8 + Math.random() * 2.8;
     } else if (state === 'watch') {
-      this.targetX = level === 0 ? 8.75 : sh.launchX;
-      this.targetZ = sh.launchZ;
+      this.targetX = level === 0 ? 8.65 : sh.landX;
+      this.targetZ = sh.landZ;
       this.stateTimer = 5.2 + Math.random() * 3.0;
     } else if (state === 'tap_glass') {
       this.targetX = SHELVES[0].minX;
-      this.targetZ = 0.35;
+      this.targetZ = 2.35;
       this.stateTimer = 5.0;
     } else if (state === 'stretch') {
-      this.targetX = 8.95;
-      this.targetZ = 0.45;
+      this.targetX = 8.75;
+      this.targetZ = 2.35;
       this.stateTimer = 4.2;
     } else if (state === 'dip_paw') {
-      this.targetX = SHELVES[2].minX + 0.12;
-      this.targetZ = 0.35;
+      this.targetX = 8.05;
+      this.targetZ = 2.45;
       this.stateTimer = 6.2;
     }
   }
@@ -566,19 +566,22 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
     const fromLevel = this.level;
     const fromShelf = SHELVES[fromLevel];
     const toShelf = SHELVES[toLevel];
+    const isUp = toLevel > fromLevel;
+    const edgeX = isUp ? fromShelf.launchUpX : fromShelf.launchDownX;
+    const edgeZ = isUp ? fromShelf.launchUpZ : fromShelf.launchDownZ;
     this._activeHop = {
       fromLevel,
       toLevel,
-      isUp: toLevel > fromLevel,
+      isUp,
       phase: 'walk_edge', // 'walk_edge' -> 'look' -> 'crouch' -> 'air' -> 'land'
       clock: 0,
-      edgeX: fromShelf.launchX,
-      edgeZ: fromShelf.launchZ,
-      fromX: fromShelf.launchX,
+      edgeX,
+      edgeZ,
+      fromX: edgeX,
       fromY: fromShelf.y,
-      fromZ: fromShelf.launchZ,
-      landX: toShelf.launchX,
-      landZ: toShelf.launchZ,
+      fromZ: edgeZ,
+      landX: toShelf.landX,
+      landZ: toShelf.landZ,
       trillPlayed: false,
     };
   }
@@ -806,20 +809,24 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
           hop.fromZ = this.root.position.z;
         }
       } else if (hop.phase === 'air') {
-        const dur = 0.68;
+        const dur = 0.82;
         const u = Math.min(1, hop.clock / dur);
-        // Outward +X clearance arc so cat clears shelf lips cleanly without clipping
-        const lipClear = Math.sin(u * Math.PI) * 0.55;
-        const arcH = hop.isUp ? 1.05 : 0.85;
-        this.root.position.x = THREE.MathUtils.lerp(hop.fromX, hop.landX, u) + lipClear;
-        this.root.position.z = THREE.MathUtils.lerp(hop.fromZ, hop.landZ, u);
-        this.root.position.y = THREE.MathUtils.lerp(fromShelf.y, toShelf.y, u) + Math.sin(u * Math.PI) * arcH;
-        rootRotZ = u < 0.45 ? 0.32 : -0.28;
-        neckRotZ = u < 0.5 ? 0.22 : -0.14;
-        flU.rotation.z = lerpVal(flU.rotation.z, 0.78, smooth);
-        frU.rotation.z = lerpVal(frU.rotation.z, 0.78, smooth);
-        blU.rotation.z = lerpVal(blU.rotation.z, -0.68, smooth);
-        brU.rotation.z = lerpVal(brU.rotation.z, -0.68, smooth);
+        // Asymmetric feline leap: jumping UP climbs steeply before carrying onto ledge;
+        // jumping DOWN clears the upper lip horizontally before dropping smoothly
+        const ux = hop.isUp ? Math.pow(u, 1.55) : 1 - Math.pow(1 - u, 1.85);
+        const uy = hop.isUp ? 1 - Math.pow(1 - u, 2.45) : Math.pow(u, 2.15);
+        const arcH = hop.isUp ? 0.68 : 0.52;
+        this.root.position.x = THREE.MathUtils.lerp(hop.fromX, hop.landX, ux);
+        this.root.position.z = THREE.MathUtils.lerp(hop.fromZ, hop.landZ, ux);
+        this.root.position.y = THREE.MathUtils.lerp(fromShelf.y, toShelf.y, uy) + Math.sin(u * Math.PI) * arcH;
+        const aimYaw = Math.atan2(-(hop.landZ - hop.fromZ), hop.landX - hop.fromX);
+        this.root.rotation.y = lerpAngle(this.root.rotation.y, aimYaw, dt * 6.0);
+        rootRotZ = Math.cos(u * Math.PI) * (hop.isUp ? 0.34 : 0.22);
+        neckRotZ = Math.cos(u * Math.PI) * 0.22;
+        flU.rotation.z = lerpVal(flU.rotation.z, 0.72, smooth);
+        frU.rotation.z = lerpVal(frU.rotation.z, 0.72, smooth);
+        blU.rotation.z = lerpVal(blU.rotation.z, -0.62, smooth);
+        brU.rotation.z = lerpVal(brU.rotation.z, -0.62, smooth);
         if (u >= 1) {
           hop.phase = 'land';
           hop.clock = 0;
@@ -968,24 +975,24 @@ if (uBlink > 0.005 && vCatLocalPos.x > 0.34 && vCatLocalPos.y > 0.64 && vCatLoca
         this.root.position.z += (dz / dist) * step;
       } else {
         this.root.rotation.y = lerpAngle(this.root.rotation.y, Math.PI, dt * 5);
-        spineFRotZ = -0.26;
-        neckRotZ = -0.22;
-        headRotZ = -0.14;
-        flScaleY = 1.24;
+        spineFRotZ = -0.22;
+        neckRotZ = -0.26;
+        headRotZ = -0.18;
+        flScaleY = 1.06;
         const cycle = this.stateClock % 3.2;
         if (cycle < 2.1) {
           const dip = Math.sin(Math.min(1, cycle / 1.4) * Math.PI * 0.5);
-          flU.rotation.z = lerpVal(flU.rotation.z, 0.55 + dip * 0.42, smooth);
-          flL.rotation.z = lerpVal(flL.rotation.z, -0.20 + dip * 0.14, smooth);
+          flU.rotation.z = lerpVal(flU.rotation.z, 0.72 + dip * 0.30, smooth);
+          flL.rotation.z = lerpVal(flL.rotation.z, -0.35 - dip * 0.22, smooth);
           this._dipRippleTimer -= dt;
           if (dip > 0.7 && this._dipRippleTimer <= 0) {
             this._dipRippleTimer = 0.65;
-            onDipWater?.(6.65, 3.76, 0.35);
+            onDipWater?.(6.65, 3.76, 2.45);
             onCatSound?.('water_dip');
           }
         } else {
           flU.rotation.z = lerpVal(flU.rotation.z, 0.85, smooth);
-          flL.rotation.z = lerpVal(flL.rotation.z, -0.55 + Math.sin(elapsed * 28) * 0.18, smooth);
+          flL.rotation.z = lerpVal(flL.rotation.z, -0.45 + Math.sin(elapsed * 26) * 0.16, smooth);
         }
         resetLegNeutral(frU, frL, frP, smooth);
         resetLegNeutral(blU, blL, blP, smooth);
